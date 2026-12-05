@@ -1,0 +1,451 @@
+{
+  "$schema": "./program.schema.json",
+  "id": "muscle-gain-12w-2026",
+  "name": "12-Week Muscle Gain Program",
+  "summary": "Train 3 full-body gym days and 2 easy runs a week, eat about 2,800 kcal with 120-160 g protein a day, and gain about 0.25 kg a week (around 3 kg over 12 weeks).",
+  "weeks": 12,
+  "schedule": {
+    "mon": ["A"],
+    "tue": ["run"],
+    "wed": ["B"],
+    "thu": [],
+    "fri": ["C"],
+    "sat": ["run"],
+    "sun": []
+  },
+  "restDay": {
+    "title": "Rest day",
+    "suggestion": "Take a 20-30 min walk."
+  },
+  "phases": [
+    {
+      "id": "learn",
+      "name": "Learn",
+      "fromWeek": 1,
+      "toWeek": 2,
+      "sets": { "rule": "fixed", "count": 2 },
+      "rir": { "min": 3, "max": 3 },
+      "isolationLastSetToFailure": false,
+      "focus": "Learn technique, find starting weights",
+      "effort": "Stop every set with about 3 clean reps left."
+    },
+    {
+      "id": "build",
+      "name": "Build",
+      "fromWeek": 3,
+      "toWeek": 8,
+      "sets": { "rule": "asWritten" },
+      "rir": { "min": 1, "max": 2 },
+      "isolationLastSetToFailure": true,
+      "focus": "Add reps or weight every session you can",
+      "effort": "Stop 1-2 reps short. The last set of small exercises can go to failure."
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "fromWeek": 9,
+      "toWeek": 12,
+      "sets": { "rule": "addOneIfThree" },
+      "rir": { "min": 1, "max": 2 },
+      "isolationLastSetToFailure": true,
+      "focus": "More volume to keep growth going",
+      "effort": "Stop 1-2 reps short. The last set of small exercises can go to failure."
+    }
+  ],
+  "warmup": {
+    "bikeMin": 5,
+    "sets": [
+      { "percent": 50, "reps": 10 },
+      { "percent": 75, "reps": 5 }
+    ]
+  },
+  "extraRightArmSet": {
+    "untilWeek": 8,
+    "exerciseIds": ["incline-dumbbell-curl", "overhead-cable-triceps-extension"]
+  },
+  "rules": {
+    "increments": {
+      "dumbbellStepKg": 2,
+      "upperKg": 2.5,
+      "lowerKg": 5,
+      "assistedKg": 5
+    },
+    "stall": { "sessions": 3, "dropPercent": 10, "lighterWeekExercises": 3 },
+    "lighterWeekSetsFactor": 0.5,
+    "estimate": { "workSec": 45, "warmupRestSec": 60, "setupSec": 60 }
+  },
+  "workouts": {
+    "A": {
+      "name": "Workout A",
+      "exercises": [
+        {
+          "id": "back-squat",
+          "name": "Back squat",
+          "nameNote": "Smith machine is fine to start",
+          "sets": 3,
+          "reps": { "min": 6, "max": 10 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "lower",
+          "equipment": "barbell",
+          "noFailure": true,
+          "longRestOk": true,
+          "note": "Thighs at least parallel to the floor.",
+          "datasetId": "Barbell_Squat",
+          "altDatasetIds": ["Smith_Machine_Squat"]
+        },
+        {
+          "id": "dumbbell-bench-press",
+          "name": "Dumbbell bench press",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "Lower slowly into a deep chest stretch.",
+          "datasetId": "Dumbbell_Bench_Press"
+        },
+        {
+          "id": "lat-pulldown",
+          "name": "Lat pulldown",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "machine",
+          "note": "Let the arms go fully straight at the top.",
+          "datasetId": "Wide-Grip_Lat_Pulldown"
+        },
+        {
+          "id": "seated-leg-curl",
+          "name": "Seated leg curl",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "lower",
+          "equipment": "machine",
+          "note": "Seated works the hamstrings at a longer length than lying.",
+          "datasetId": "Seated_Leg_Curl"
+        },
+        {
+          "id": "dumbbell-lateral-raise",
+          "name": "Dumbbell lateral raise",
+          "sets": 2,
+          "reps": { "min": 12, "max": 20 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "Light weight, last set to failure.",
+          "datasetId": "Side_Lateral_Raise"
+        },
+        {
+          "id": "incline-dumbbell-curl",
+          "name": "Incline dumbbell curl",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "oneArm",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "One arm at a time, right arm first.",
+          "datasetId": "Incline_Dumbbell_Curl"
+        }
+      ]
+    },
+    "B": {
+      "name": "Workout B",
+      "exercises": [
+        {
+          "id": "romanian-deadlift",
+          "name": "Romanian deadlift",
+          "sets": 3,
+          "reps": { "min": 6, "max": 10 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "lower",
+          "equipment": "barbell",
+          "noFailure": true,
+          "longRestOk": true,
+          "note": "Back flat, hinge until a strong hamstring stretch.",
+          "datasetId": "Romanian_Deadlift"
+        },
+        {
+          "id": "incline-dumbbell-press",
+          "name": "Incline dumbbell press",
+          "nameNote": "Bench at about 30 degrees",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "Bench at about 30 degrees.",
+          "datasetId": "Incline_Dumbbell_Press"
+        },
+        {
+          "id": "seated-cable-row",
+          "name": "Seated cable row",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "cable",
+          "note": "Let the shoulder blades stretch forward each rep.",
+          "datasetId": "Seated_Cable_Rows"
+        },
+        {
+          "id": "bulgarian-split-squat",
+          "name": "Bulgarian split squat",
+          "nameNote": "Dumbbells",
+          "sets": 2,
+          "reps": { "min": 8, "max": 12 },
+          "perLeg": true,
+          "restSec": 90,
+          "type": "compound",
+          "side": "both",
+          "region": "lower",
+          "equipment": "dumbbell",
+          "note": "Go deep, rear knee close to the floor.",
+          "datasetId": "Split_Squat_with_Dumbbells"
+        },
+        {
+          "id": "overhead-cable-triceps-extension",
+          "name": "Overhead cable triceps extension",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "oneArm",
+          "region": "upper",
+          "equipment": "cable",
+          "note": "One arm at a time, right arm first.",
+          "datasetId": "Cable_Rope_Overhead_Triceps_Extension"
+        },
+        {
+          "id": "standing-calf-raise",
+          "name": "Standing calf raise",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "lower",
+          "equipment": "machine",
+          "note": "Pause 1-2 s in the bottom stretch.",
+          "datasetId": "Standing_Calf_Raises"
+        }
+      ]
+    },
+    "C": {
+      "name": "Workout C",
+      "exercises": [
+        {
+          "id": "leg-press",
+          "name": "Leg press",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "lower",
+          "equipment": "machine",
+          "noFailure": true,
+          "note": "As deep as you can without the lower back rounding.",
+          "datasetId": "Leg_Press"
+        },
+        {
+          "id": "seated-dumbbell-shoulder-press",
+          "name": "Seated dumbbell shoulder press",
+          "sets": 3,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "Lower to about ear height.",
+          "datasetId": "Dumbbell_Shoulder_Press"
+        },
+        {
+          "id": "assisted-pull-up",
+          "name": "Assisted pull-up",
+          "nameNote": "Or neutral-grip pulldown",
+          "sets": 3,
+          "reps": { "min": 6, "max": 10 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "assisted",
+          "note": "Full hang at the bottom.",
+          "datasetId": "Band_Assisted_Pull-Up"
+        },
+        {
+          "id": "machine-chest-press",
+          "name": "Machine chest press",
+          "sets": 2,
+          "reps": { "min": 8, "max": 12 },
+          "restSec": 120,
+          "type": "compound",
+          "side": "both",
+          "region": "upper",
+          "equipment": "machine",
+          "note": "Deep stretch, controlled lowering.",
+          "datasetId": "Leverage_Chest_Press"
+        },
+        {
+          "id": "lying-leg-curl",
+          "name": "Lying leg curl",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "lower",
+          "equipment": "machine",
+          "note": "Last set to failure.",
+          "datasetId": "Lying_Leg_Curls"
+        },
+        {
+          "id": "hammer-curl",
+          "name": "Hammer curl",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "oneArm",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "One arm at a time, right arm first.",
+          "datasetId": "Hammer_Curls"
+        },
+        {
+          "id": "single-arm-cable-triceps-pushdown",
+          "name": "Single-arm cable triceps pushdown",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "oneArm",
+          "region": "upper",
+          "equipment": "cable",
+          "note": "Right arm first.",
+          "datasetId": "Triceps_Pushdown"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "fromWeek": 1,
+      "toWeek": 3,
+      "summary": "5 min brisk walk, 6 rounds of 2 min jog + 1 min walk, 2 min walk",
+      "totalMin": { "min": 25, "max": 25 },
+      "blocks": [
+        { "kind": "walk", "label": "Brisk walk", "sec": 300 },
+        { "repeat": 6, "blocks": [ { "kind": "jog", "sec": 120 }, { "kind": "walk", "sec": 60 } ] },
+        { "kind": "walk", "sec": 120 }
+      ]
+    },
+    {
+      "fromWeek": 4,
+      "toWeek": 6,
+      "summary": "5 min brisk walk, 5 rounds of 4 min jog + 1 min walk",
+      "totalMin": { "min": 30, "max": 30 },
+      "blocks": [
+        { "kind": "walk", "label": "Brisk walk", "sec": 300 },
+        { "repeat": 5, "blocks": [ { "kind": "jog", "sec": 240 }, { "kind": "walk", "sec": 60 } ] }
+      ]
+    },
+    {
+      "fromWeek": 7,
+      "toWeek": 9,
+      "summary": "5 min brisk walk, 12 min jog, 2 min walk, 12 min jog",
+      "totalMin": { "min": 31, "max": 31 },
+      "blocks": [
+        { "kind": "walk", "label": "Brisk walk", "sec": 300 },
+        { "kind": "jog", "sec": 720 },
+        { "kind": "walk", "sec": 120 },
+        { "kind": "jog", "sec": 720 }
+      ]
+    },
+    {
+      "fromWeek": 10,
+      "toWeek": 12,
+      "summary": "5 min brisk walk, 25-30 min continuous easy jog",
+      "totalMin": { "min": 30, "max": 35 },
+      "blocks": [
+        { "kind": "walk", "label": "Brisk walk", "sec": 300 },
+        { "kind": "jog", "label": "Continuous easy jog", "sec": 1500, "maxSec": 1800 }
+      ],
+      "alternative": {
+        "summary": "5 min brisk walk, then 6 rounds of 1 min faster + 2 min easy jog",
+        "totalMin": { "min": 23, "max": 23 },
+        "blocks": [
+          { "kind": "walk", "label": "Brisk walk", "sec": 300 },
+          { "repeat": 6, "blocks": [ { "kind": "fast", "sec": 60 }, { "kind": "jog", "sec": 120 } ] }
+        ]
+      }
+    }
+  ],
+  "runNotes": {
+    "easy": "Easy means you could talk in full sentences.",
+    "snack": "Each run burns roughly 300 kcal, so add a snack on run days.",
+    "sameDay": "If a run shares a day with the gym, lift first and run afterwards, or keep them at least 6 hours apart.",
+    "bikeSwap": "If your legs feel beaten up, swap the run for 30 min on the bike."
+  },
+  "nutrition": {
+    "kcal": 2800,
+    "proteinG": { "min": 120, "max": 160 },
+    "fatG": { "min": 70, "max": 80 },
+    "carbsG": 400,
+    "gainKgPerWeek": { "min": 0.15, "max": 0.35, "target": 0.25 },
+    "cutAboveKgPerWeek": 0.4,
+    "creatineG": { "min": 3, "max": 5 },
+    "sleepH": { "min": 7, "max": 9 },
+    "meals": [
+      { "id": "breakfast", "name": "Breakfast shake", "example": "500 ml whole milk, 1 scoop whey (30 g), 50 g oats, 1 banana, 1 tbsp peanut butter, blended", "kcal": 850, "proteinG": 50 },
+      { "id": "lunch", "name": "Lunch", "example": "150-200 g chicken, meat or fish, a big portion of rice, pasta, potatoes or bread, vegetables", "kcal": 750, "proteinG": 40 },
+      { "id": "snack", "name": "Afternoon snack", "example": "250 g skyr or svježi sir with fruit and honey, or 2 sandwiches with eggs, ham or cheese", "kcal": 400, "proteinG": 25 },
+      { "id": "dinner", "name": "Dinner", "example": "Same build as lunch", "kcal": 800, "proteinG": 40 }
+    ]
+  },
+  "hydration": {
+    "beforeTraining": "About 500 ml of water in the 2 hours before training."
+  },
+  "research": [
+    { "topic": "Volume", "study": "Schoenfeld et al. 2016", "finding": "More weekly sets per muscle, more growth" },
+    { "topic": "Volume", "study": "Pelland et al. 2025", "finding": "Growth keeps rising with weekly sets, with diminishing returns" },
+    { "topic": "Frequency", "study": "Schoenfeld et al. 2016", "finding": "Training a muscle twice a week beats once a week" },
+    { "topic": "Effort", "study": "Robinson et al. 2024", "finding": "Stopping closer to failure helps muscle size more than strength" },
+    { "topic": "Effort", "study": "Refalo et al. 2023", "finding": "Full failure is not clearly better than stopping just short" },
+    { "topic": "Load", "study": "Schoenfeld et al. 2017", "finding": "Similar growth across light and heavy loads; heavy loads win for max strength" },
+    { "topic": "Rest", "study": "Singer et al. 2024", "finding": "Small benefit to resting over 60 s, no clear gain beyond 90 s" },
+    { "topic": "Range of motion", "study": "Wolf et al. 2023", "finding": "Full range beats partial; long muscle lengths may matter most" },
+    { "topic": "Cardio", "study": "Schumann et al. 2022", "finding": "Cardio does not reduce muscle growth or max strength" },
+    { "topic": "Cardio", "study": "Lundberg et al. 2022", "finding": "Small fiber-level effect, more with running than cycling" },
+    { "topic": "Activity", "study": "WHO 2020 guidelines", "finding": "150-300 min moderate activity a week" },
+    { "topic": "Protein", "study": "Morton et al. 2018", "finding": "Gains level off around 1.6 g per kg a day" },
+    { "topic": "Protein", "study": "Schoenfeld and Aragon 2018", "finding": "About 0.4 g per kg per meal over 4 meals" },
+    { "topic": "Timing", "study": "Schoenfeld et al. 2013", "finding": "Protein timing around training matters little" },
+    { "topic": "Surplus", "study": "Iraki et al. 2019", "finding": "10-20% surplus, 0.25-0.5% body weight gain a week" },
+    { "topic": "Surplus", "study": "Helms et al. 2023", "finding": "Bigger surpluses mainly added fat in trained lifters" },
+    { "topic": "Creatine", "study": "ISSN position statement", "finding": "3-5 g a day keeps muscle stores elevated" },
+    { "topic": "Sleep", "study": "Lamon et al. 2021", "finding": "One night without sleep cut muscle protein synthesis by 18%" },
+    { "topic": "Hydration", "study": "ACSM position stand: Exercise and fluid replacement (2007)", "finding": "Start hydrated; avoid losing more than 2% of body weight; weigh before and after to learn your own needs", "url": "https://pubmed.ncbi.nlm.nih.gov/17277604/" }
+  ]
+}

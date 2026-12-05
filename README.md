@@ -1,1 +1,37 @@
-# rep-coach
+# Rep Coach
+
+A personal gym and running coach for the **12-Week Muscle Gain Program**, installed on an iPhone as a web app (Safari, Share, Add to Home Screen). No account and no server: everything logged stays on the phone.
+
+The full build spec is in [docs/SPEC.md](docs/SPEC.md).
+
+## Where things are
+
+- `data/program.json`: the 12-week plan (schedule, phases, workouts, runs, food targets, research list). Checked against `data/program.schema.json` by the tests, so a new block can replace it without code changes.
+- `src/lib/`: the rules (phases, set counts, session estimate, schedule and day moves, settings storage).
+- `src/pages/`, `src/components/`: the screens.
+- `tests/`: unit tests for the rules and the program file.
+
+## Commands
+
+```
+npm install
+npm run dev      # local preview
+npm run check    # lint, type check, tests (includes the program.json schema check)
+npm run build
+```
+
+Every push to `main` runs the checks and publishes the site to GitHub Pages (`.github/workflows/deploy.yml`).
+
+## Milestones
+
+1. Skeleton and plan (done): Today and Plan screens, moving days, settings for start date and weekly days.
+2. Workout flow: set screen, logging, rest timer, progression, right-arm rules, warm-up, backup.
+3. Exercise library: photos, written guides, swaps.
+4. Runs and water.
+5. Progress and food.
+6. Polish and install (offline mode, help page).
+7. Extras.
+
+## Credits
+
+Training rules and numbers come from the program's research list (shown in the app under Settings). Hydration: ACSM position stand "Exercise and fluid replacement" (2007).
