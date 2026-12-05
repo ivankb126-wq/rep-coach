@@ -24,7 +24,7 @@ Every push to `main` runs the checks and publishes the site to GitHub Pages (`.g
 
 ## Milestones
 
-1. Skeleton and plan (done): Today and Plan screens, moving days, settings for start date and weekly days.
+1. Skeleton and plan (done): Today and Plan screens, moving days, settings for start date, weekly days and colours (Deep Sea, or Deep Sea Bloom).
 2. Workout flow: set screen, logging, rest timer, progression, right-arm rules, warm-up, backup.
 3. Exercise library: photos, written guides, swaps.
 4. Runs and water.

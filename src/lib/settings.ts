@@ -8,9 +8,11 @@ import type { Program, SessionKey } from './types';
 export interface AppSettings extends PlanSettings {
   /** Weeks 1-8 optional extra right-arm set (spec 3e), default on. */
   extraRightArmSet: boolean;
-  /** Colour theme; only "bloom" (Deep Sea Bloom) for now. */
-  theme: 'bloom';
+  /** Colour theme: Deep Sea (default, mint to blue) or Deep Sea Bloom (blue, purple, pink). */
+  colorTheme: ColorTheme;
 }
+
+export type ColorTheme = 'deep' | 'bloom';
 
 const KEY = 'settings';
 
@@ -20,7 +22,7 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     weekTemplate: defaultTemplate(p),
     overrides: {},
     extraRightArmSet: true,
-    theme: 'bloom',
+    colorTheme: 'deep',
   };
 }
 
@@ -43,7 +45,8 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     weekTemplate,
     overrides,
     extraRightArmSet: typeof r.extraRightArmSet === 'boolean' ? r.extraRightArmSet : true,
-    theme: 'bloom',
+    // The old "theme" field was always "bloom" and never a choice, so it is ignored.
+    colorTheme: r.colorTheme === 'bloom' ? 'bloom' : 'deep',
   };
 }
 

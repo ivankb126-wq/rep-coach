@@ -11,7 +11,7 @@ export function App() {
   const settings = useSettings();
   if (!settings) return <div class="app" />;
   return (
-    <div class="app" data-theme={settings.theme}>
+    <div class="app" data-theme={settings.colorTheme}>
       {route === 'today' && <TodayPage settings={settings} />}
       {route === 'plan' && <PlanPage settings={settings} />}
       {route === 'settings' && <SettingsPage settings={settings} />}

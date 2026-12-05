@@ -153,4 +153,11 @@ describe('settings', () => {
     expect(s.overrides).toEqual({ '2026-12-08': ['B'] });
     expect(s.extraRightArmSet).toBe(false);
   });
+
+  it('uses Deep Sea colours by default, also for settings saved before the colour choice existed', () => {
+    expect(defaultSettings(p).colorTheme).toBe('deep');
+    expect(cleanSettings(p, { startDate: START, theme: 'bloom' }).colorTheme).toBe('deep');
+    expect(cleanSettings(p, { colorTheme: 'bloom' }).colorTheme).toBe('bloom');
+    expect(cleanSettings(p, { colorTheme: 'pink' }).colorTheme).toBe('deep');
+  });
 });

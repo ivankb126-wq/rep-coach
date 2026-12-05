@@ -194,9 +194,9 @@ Bottom tab bar: **Today, Plan, Progress, Exercises**, Settings from the Today he
 4. **Personal records** celebration (heaviest weight x reps per exercise).
 5. **Stats**: total sets per muscle per week, consistency streaks.
 
-## 10. Design: "Deep Sea Bloom" (chosen)
+## 10. Design: "Deep Sea" (chosen)
 
-Dark navy with a blue to purple to pink gradient. It must not look like Pantry Planner (purple night, pink to orange) or Trophy Room (Neon Tide, dark teal with cyan to violet to pink): the navy background and the blue start of the gradient are what set it apart. The approved screens are in Ivan's design canvas **"Gym app mockup"**, top row (Today, Active set, Rest timer, How to do it, Progress); the row below shows the palettes he compared, and "Deep Sea Bloom" is the one he picked. Ask Ivan to share the canvas link or screenshots, and match them.
+Dark navy with a mint to blue gradient, and no pink or purple anywhere. It must not look like Pantry Planner (purple night, pink to orange) or Trophy Room (Neon Tide, dark teal with cyan to violet to pink). The approved screens are in Ivan's design canvas **"Gym app mockup"**, top row (Today, Active set, Rest timer, How to do it, Progress); the row below shows the palettes he compared, and "Deep Sea" is the one he picked. Ask Ivan to share the canvas link or screenshots, and match them.
 
 | Token | Hex | Use |
 |---|---|---|
@@ -209,17 +209,16 @@ Dark navy with a blue to purple to pink gradient. It must not look like Pantry P
 | ink | #EAF1FF | Main text |
 | muted | #9AA8C2 | Secondary text, idle tabs |
 | sub | #C3CEE3 | Explanation text |
-| gradient | #3B82F6 to #8B5CF6 to #EC4899 (135 degrees) | Blue, purple, pink (see below) |
-| ring-gradient | #8B5CF6 to #EC4899 | Rest and run countdown ring |
-| on-gradient | #FFFFFF | Text and icons on the gradient (bold, 14 px or larger) |
-| accent | #D8B4FE | Links, active tab, outline buttons, current set |
+| gradient | #34E0A1 to #3B82F6 (135 degrees) | Mint to blue (see below) |
+| on-gradient | #06121F | Text and icons on the gradient |
+| accent | #4FE3B0 | Links, active tab, outline buttons, current set |
 | soft | #13304A / #8FD8FF | Muscle tags, "On target" chip, plan box |
 | cue | #2B2414 / #FFD9A0 | Form cue and common-mistakes cards (amber) |
 | warning | #FFD07A | "Never to failure" text |
 | water | #11283A / #A9DDF7, icon and button #6CC7F2 | Water cards and the +250 ml button |
 
-- **Gradient** (blue, purple, pink) is used on: the "REP COACH" wordmark (gradient text), the phase chip, today's day in the week strip, the 12-week progress bar, the Start workout and Done buttons, the selected RIR chip, the rest countdown ring (SVG linear gradient, ring-gradient) and the "Time for set 3" button once rest ends, and the current week's bar in Progress. Nowhere else, so it stays special.
-- Build the colours as one token set, so a second theme could be added later with one setting (the palette row in the canvas has Deep Sea with a mint to blue gradient as a ready alternative).
+- **Gradient** (mint to blue) is used on: the "REP COACH" wordmark (gradient text), the phase chip, today's day in the week strip, the 12-week progress bar, the Start workout and Done buttons, the selected RIR chip, the rest countdown ring (SVG linear gradient) and the "Time for set 3" button once rest ends, and the current week's bar in Progress. Nowhere else, so it stays special.
+- Build the colours as one token set, so another theme could be added later with one setting.
 - **Fonts:** Space Grotesk (700) for headings, big numbers, timers and buttons; Inter (400 to 600) for everything you read.
 - Numbers you read mid-set (weight, reps, timer) are big: 24 px steppers, 60 px timer.
 - Tap targets at least 44 px, one-handed use, high contrast so it reads in a bright gym.

@@ -1,7 +1,7 @@
-/* Deep Sea Bloom (spec section 10). All colours come from these tokens, so a second theme is one
-   more [data-theme] block. The gradient is only used where the spec lists it. */
+/* Deep Sea (spec section 10), the default. All colours come from these tokens; another theme only
+   overrides what differs (see [data-theme='bloom'] below). The gradient is only used where the spec lists it. */
 :root,
-[data-theme='bloom'] {
+[data-theme='deep'] {
   --bg: #0d1424;
   --bg-rest: #081020;
   --surface: #152036;
@@ -11,11 +11,11 @@
   --ink: #eaf1ff;
   --muted: #9aa8c2;
   --sub: #c3cee3;
-  --grad: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
-  --ring-a: #8b5cf6;
-  --ring-b: #ec4899;
-  --on-grad: #ffffff;
-  --accent: #d8b4fe;
+  --grad: linear-gradient(135deg, #34e0a1 0%, #3b82f6 100%);
+  --ring-a: #34e0a1;
+  --ring-b: #3b82f6;
+  --on-grad: #06121f;
+  --accent: #4fe3b0;
   --soft-bg: #13304a;
   --soft-ink: #8fd8ff;
   --cue-bg: #2b2414;
@@ -32,6 +32,45 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
+}
+
+/* Deep Sea Bloom: the blue to purple to pink alternative, chosen in Settings. */
+[data-theme='bloom'] {
+  --grad: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+  --ring-a: #8b5cf6;
+  --ring-b: #ec4899;
+  --on-grad: #ffffff;
+  --accent: #d8b4fe;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.theme-option[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.theme-swatch {
+  height: 10px;
+  border-radius: 6px;
 }
 
 * {

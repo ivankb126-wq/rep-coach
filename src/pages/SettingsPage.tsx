@@ -3,8 +3,13 @@ import { formatLong, isValidISO } from '../lib/dates';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
 import { defaultTemplate, normalizeStart, programEnd, templateWarnings } from '../lib/schedule';
-import { updateSettings, type AppSettings } from '../lib/settings';
+import { updateSettings, type AppSettings, type ColorTheme } from '../lib/settings';
 import type { SessionKey } from '../lib/types';
+
+const THEMES: { id: ColorTheme; name: string; swatch: string }[] = [
+  { id: 'deep', name: 'Deep Sea', swatch: 'linear-gradient(135deg, #34E0A1, #3B82F6)' },
+  { id: 'bloom', name: 'Deep Sea Bloom', swatch: 'linear-gradient(135deg, #3B82F6, #8B5CF6, #EC4899)' },
+];
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -127,6 +132,23 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
             onChange={(e) => updateSettings((s) => ({ ...s, extraRightArmSet: (e.target as HTMLInputElement).checked }))}
           />
         </label>
+      </div>
+
+      <h2 class="section">Colours</h2>
+      <div class="card">
+        <div class="theme-options">
+          {THEMES.map((t) => (
+            <button
+              type="button"
+              class="theme-option"
+              aria-pressed={settings.colorTheme === t.id}
+              onClick={() => updateSettings((s) => ({ ...s, colorTheme: t.id }))}
+            >
+              <span class="theme-swatch" style={{ background: t.swatch }} />
+              {t.name}
+            </button>
+          ))}
+        </div>
       </div>
 
       <h2 class="section">Research behind the plan</h2>
