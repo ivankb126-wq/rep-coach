@@ -1,13 +1,14 @@
 // Changes to the workout on screen. Each one copies the session, changes it and saves it, so the
 // app shows the right state straight away when reopened (spec 1).
-import { addRest, startRest, type Step } from './engine';
+import { addRest, historyKey, loadKind, startRest, type Step } from './engine';
+import { guideFor } from './guides';
 import { program as p } from './program';
 import { activeSession, getSessions, newId, saveSession, deleteSession } from './sessions';
 import type { AppSettings } from './settings';
 import type { ISODate } from './dates';
 import type { WorkoutKey } from './types';
 import { currentStep, historyFor, isExerciseDone, newSession, nextOpenExercise, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
-import { exerciseById } from './workout';
+import { exerciseById, swapHistoryKey } from './workout';
 
 function copy(s: WorkoutSession): WorkoutSession {
   return structuredClone(s);
@@ -160,4 +161,32 @@ export function finishWorkout(s: WorkoutSession, jointPain: boolean) {
 
 export function discardWorkout(s: WorkoutSession) {
   deleteSession(s.id);
+}
+
+/** True while nothing but the bike warm-up has been logged, so the exercise can still be swapped. */
+export function canSwap(s: WorkoutSession, exIndex: number): boolean {
+  const se = s.exercises[exIndex];
+  return !!se && !isExerciseDone(se) && se.sets.every((x) => x.kind === 'bike');
+}
+
+/** Swap an exercise for today (or back to the plan with null). Same sets and reps; its own history. */
+export function swapExercise(s: WorkoutSession, exIndex: number, swapId: string | null, settings: AppSettings) {
+  if (!canSwap(s, exIndex)) return;
+  const next = copy(s);
+  const se = next.exercises[exIndex];
+  if (!se) return;
+  const ex = exerciseById(p, se.exerciseId);
+  if (swapId) {
+    const swap = guideFor(ex.id)?.swaps.find((x) => x.datasetId === swapId);
+    if (!swap) return;
+    se.swapId = swap.datasetId;
+    se.kind = swap.equipment;
+    se.key = swapHistoryKey(ex.id, swap.datasetId);
+  } else {
+    delete se.swapId;
+    se.kind = loadKind(ex, settings.gym);
+    se.key = historyKey(ex, se.kind);
+  }
+  delete se.dropToKg;
+  saveSession(next);
 }

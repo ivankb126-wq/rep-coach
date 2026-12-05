@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { IconBack, IconCheck } from '../components/icons';
+import { GuideView } from '../components/GuideView';
+import { IconBack, IconCheck, IconClose } from '../components/icons';
 import { ExercisePhotos } from '../components/ExercisePhotos';
 import { RIGHT_ARM_SAFETY } from '../components/ExerciseRow';
 import { Sheet, toast } from '../components/ui';
@@ -14,12 +15,15 @@ import {
   type LoadKind,
   type Step,
 } from '../lib/engine';
+import { shownExercise, swapsFor, type Shown } from '../lib/guides';
 import { program as p } from '../lib/program';
+import { guideWeek, LibraryView } from './ExercisesPage';
 import { href } from '../lib/route';
 import { activeSession, useSessions } from '../lib/sessions';
 import { getSettings, updateSettings, type AppSettings } from '../lib/settings';
 import {
   addRestTime,
+  canSwap,
   contextFor,
   discardWorkout,
   editSet,
@@ -29,6 +33,7 @@ import {
   logCurrentStep,
   setDrop,
   skipExercise,
+  swapExercise,
   undoLastSet,
 } from '../lib/workout-actions';
 import {
@@ -56,6 +61,39 @@ const EQUIPMENT: Record<LoadKind, string> = {
   cable: 'Cable',
   assisted: 'Assisted machine or band',
 };
+
+/** Name, photos and cue on screen: the swap if one is chosen for today. */
+function shownOf(se: SessionExercise): Shown {
+  return shownExercise(exerciseById(p, se.exerciseId), se.kind, se.swapId);
+}
+
+/** Full-screen how-to guide during a workout; closing it returns to the set. */
+/** Week shown in the guide: the workout's own week. */
+function guideWeekFor(s: WorkoutSession, settings: AppSettings): number {
+  return s.week >= 1 && s.week <= p.weeks ? s.week : guideWeek(settings);
+}
+
+function GuideOverlay({ se, settings, week, onClose }: { se: SessionExercise; settings: AppSettings; week: number; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div class="guide-overlay" role="dialog" aria-modal="true" aria-label="Exercise guide">
+      <div class="topbar">
+        <button type="button" class="back-link" onClick={onClose}>
+          <IconClose size={20} />
+          Back to the set
+        </button>
+        <div class="small muted" style="font-weight:600">
+          Exercise guide
+        </div>
+      </div>
+      {se.swapId ? <LibraryView datasetId={se.swapId} /> : <GuideView ex={exerciseById(p, se.exerciseId)} settings={settings} week={week} inWorkout />}
+    </div>
+  );
+}
 
 function weightLabel(kind: LoadKind): string {
   if (kind === 'assisted') return 'Assistance, kg';
@@ -132,7 +170,7 @@ function WorkoutHeader({ s, backLabel, onBack, right }: { s: WorkoutSession; bac
 // ---------------- Set screen ----------------
 
 function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
-  const [sheet, setSheet] = useState<'exercises' | { edit: number } | null>(null);
+  const [sheet, setSheet] = useState<'exercises' | 'guide' | { edit: number } | null>(null);
   const se = s.exercises[s.current] as SessionExercise;
   const step = currentStep(se) as Step;
   const c = contextFor(s, s.current, settings);
@@ -142,6 +180,7 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
   const noWorkYet = progressionSets(se).length === 0;
   const drop = stalled && noWorkYet && se.dropToKg === undefined ? dropSuggestion(c) : null;
   const stepKey = `${s.id}-${s.current}-${se.sets.length}`;
+  const shown = shownOf(se);
 
   return (
     <div class="w-screen">
@@ -149,15 +188,15 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
       <div class="w-body">
         <div>
           <h1 class="title" style="font-size:30px">
-            {ex.name}
+            {shown.name}
           </h1>
           <div class="small muted" style="margin-top:2px">
-            {ex.region === 'lower' ? 'Lower body' : 'Upper body'} · {EQUIPMENT[se.kind]}
+            {shown.swap ? `Swapped for ${ex.name.toLowerCase()}` : ex.region === 'lower' ? 'Lower body' : 'Upper body'} · {EQUIPMENT[se.kind]}
             {ex.perLeg ? ' · reps per leg' : ''}
           </div>
         </div>
 
-        <ExercisePhotos ex={ex} smith={se.kind === 'smith'} />
+        <ExercisePhotos datasetId={shown.datasetId} name={shown.name} onOpen={() => setSheet('guide')} />
 
         {drop !== null && (
           <div class="cue-card" style="display:flex;flex-direction:column;gap:8px">
@@ -203,7 +242,8 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
         </button>
       </div>
 
-      {sheet === 'exercises' && <ExercisesSheet s={s} onClose={() => setSheet(null)} />}
+      {sheet === 'exercises' && <ExercisesSheet s={s} settings={settings} onClose={() => setSheet(null)} />}
+      {sheet === 'guide' && <GuideOverlay se={se} settings={settings} week={guideWeekFor(s, settings)} onClose={() => setSheet(null)} />}
       {sheet && typeof sheet === 'object' && (
         <EditSetSheet s={s} se={se} index={sheet.edit} settings={settings} onClose={() => setSheet(null)} />
       )}
@@ -219,6 +259,7 @@ function targetShort(st: Step, reps: number, ex: { reps: { min: number; max: num
 
 function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercise; step: Step; sug: ReturnType<typeof suggestFor> }) {
   const ex = exerciseById(p, se.exerciseId);
+  const shown = shownOf(se);
   const [weight, setWeight] = useState<number | null>(sug.weightKg);
   const [weightText, setWeightText] = useState(sug.weightKg !== null ? formatKg(sug.weightKg) : '');
   const [reps, setReps] = useState(sug.reps);
@@ -257,7 +298,7 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
       <>
         <div class="card">
           <div class="card-title">Warm up on the bike</div>
-          <div class="sub small">{sug.target} Then two light warm-up sets of {ex.name.toLowerCase()}. Warm-up sets never count for progress.</div>
+          <div class="sub small">{sug.target} Then two light warm-up sets of {shown.name.toLowerCase()}. Warm-up sets never count for progress.</div>
         </div>
         <div class="w-action">
           <button type="button" class="btn-grad" onClick={onDone}>
@@ -344,7 +385,7 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
       )}
 
       <div class="cue-card">
-        <b>Cue:</b> {ex.note}
+        <b>Cue:</b> {shown.cue}
         {ex.noFailure ? ' Never to failure on this lift.' : ''}
       </div>
       {ex.side === 'oneArm' && <div class="small warning-text">{RIGHT_ARM_SAFETY}</div>}
@@ -385,26 +426,28 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
 
   const worked = s.exercises[rest.exercise] as SessionExercise;
   const workedEx = exerciseById(p, worked.exerciseId);
+  const workedName = shownOf(worked).name;
   const hint = progressionHint(contextFor(s, rest.exercise, settings));
   const nextSe = s.exercises[s.current] as SessionExercise;
   const nextStep = currentStep(nextSe);
   const nextEx = exerciseById(p, nextSe.exerciseId);
+  const nextName = shownOf(nextSe).name;
   const nextSug = nextStep ? suggestFor(contextFor(s, s.current, settings), nextStep) : null;
   const sameExercise = s.current === rest.exercise;
   const workDone = worked.sets.filter((x) => x.kind === 'work' && x.side !== 'left').length;
   const workTotal = worked.steps.filter((x) => x.kind === 'work' && x.side !== 'left').length;
 
   const nextTitle = nextStep
-    ? `${sameExercise ? '' : `${nextEx.name}: `}${stepLabel(nextStep)}${nextSug?.weightKg !== null && nextSug?.weightKg !== undefined ? ` · ${formatKg(nextSug.weightKg)} kg` : ''}${
+    ? `${sameExercise ? '' : `${nextName}: `}${stepLabel(nextStep)}${nextSug?.weightKg !== null && nextSug?.weightKg !== undefined ? ` · ${formatKg(nextSug.weightKg)} kg` : ''}${
         nextStep.kind === 'warmup' ? ` × ${nextStep.reps}` : nextStep.kind === 'bike' ? '' : ` × ${nextEx.reps.min}-${nextEx.reps.max}`
       }`
     : 'Finish';
-  const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextEx.name.toLowerCase()}`) : 'Rest a little longer';
+  const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextName.toLowerCase()}`) : 'Rest a little longer';
   const offset = 628.3 * (1 - (total ? remaining / total : 0));
 
   return (
     <div class="w-screen rest-screen">
-      <WorkoutHeader s={s} backLabel={workedEx.name} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
+      <WorkoutHeader s={s} backLabel={workedName} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
       <div class="rest-top">
         <div class="rest-word">REST</div>
         <div class="ring-wrap">
@@ -509,10 +552,9 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
         <div class="ex-list">
           {s.exercises.map((e, i) => {
             if (!e.sets.some((x) => x.kind === 'work')) return null;
-            const ex = exerciseById(p, e.exerciseId);
             return (
               <div class="card small">
-                <b>{ex.name}</b>
+                <b>{shownOf(e).name}</b>
                 <div class="sub">{progressionHint(contextFor(s, i, settings))}</div>
               </div>
             );
@@ -520,7 +562,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
         </div>
         {skipped.length > 0 && (
           <div class="small muted">
-            Skipped: {skipped.map((e) => exerciseById(p, e.exerciseId).name).join(', ')}.{' '}
+            Skipped: {skipped.map((e) => shownOf(e).name).join(', ')}.{' '}
             <button type="button" class="link-btn" style="padding:0;min-height:0" onClick={() => goToExercise(s, s.exercises.indexOf(skipped[0]!))}>
               Do it now
             </button>
@@ -554,20 +596,24 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
 
 // ---------------- Sheets ----------------
 
-function ExercisesSheet({ s, onClose }: { s: WorkoutSession; onClose: () => void }) {
+function ExercisesSheet({ s, settings, onClose }: { s: WorkoutSession; settings: AppSettings; onClose: () => void }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [swapping, setSwapping] = useState<number | null>(null);
   const cur = s.exercises[s.current] as SessionExercise;
   return (
     <Sheet title={p.workouts[s.workout].name} onClose={onClose}>
       <div class="move-grid">
         {s.exercises.map((e, i) => {
           const ex = exerciseById(p, e.exerciseId);
+          const shown = shownOf(e);
+          const swaps = swapsFor(ex.id, settings.gym.smithMachine);
           const done = e.sets.length >= e.steps.length;
           const status = done ? 'Done' : e.skipped ? 'Skipped' : e.sets.length ? `${e.sets.length} of ${e.steps.length} logged` : 'To do';
           return (
             <div class="move-row">
               <span>
-                <b>{ex.name}</b> <span class="muted small">{i === s.current ? 'Now' : status}</span>
+                <b>{shown.name}</b> <span class="muted small">{i === s.current ? 'Now' : status}</span>
+                {shown.swap && <span class="muted small" style="display:block">Instead of {ex.name.toLowerCase()}</span>}
               </span>
               {!done && i !== s.current && (
                 <span class="btns">
@@ -597,11 +643,54 @@ function ExercisesSheet({ s, onClose }: { s: WorkoutSession; onClose: () => void
                   </button>
                 </span>
               )}
+              {(swaps.length > 0 || shown.swap) && canSwap(s, i) && (
+                <span class="btns">
+                  <button type="button" class="btn-plain" aria-expanded={swapping === i} onClick={() => setSwapping(swapping === i ? null : i)}>
+                    Swap
+                  </button>
+                </span>
+              )}
+              {swapping === i && (
+                <div class="swap-panel">
+                  {shown.swap && (
+                    <button
+                      type="button"
+                      class="swap-choice"
+                      onClick={() => {
+                        swapExercise(s, i, null, settings);
+                        onClose();
+                      }}
+                    >
+                      <b>Back to {ex.name.toLowerCase()}</b>
+                      <span class="small muted">As in your plan.</span>
+                    </button>
+                  )}
+                  {swaps
+                    .filter((w) => w.datasetId !== e.swapId)
+                    .map((w) => (
+                      <button
+                        type="button"
+                        class="swap-choice"
+                        onClick={() => {
+                          swapExercise(s, i, w.datasetId, settings);
+                          onClose();
+                          toast(`${w.name} for today.`);
+                        }}
+                      >
+                        <b>{w.name}</b>
+                        <span class="small muted">{w.why}</span>
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
-      <div class="small muted">Machine busy? Do another exercise now and come back later. Skipped exercises can be done at the end.</div>
+      <div class="small muted">
+        Machine busy? Do another exercise now and come back later, or swap it for today (before its first set). Swaps keep their own history, so your plan
+        exercise is not affected. Skipped exercises can be done at the end.
+      </div>
       {cur.sets.length > 0 && (
         <button
           type="button"

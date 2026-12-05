@@ -1,0 +1,39 @@
+{
+  "id": "seated-cable-row",
+  "muscles": [
+    "Upper back",
+    "Lats",
+    "Biceps"
+  ],
+  "equipment": "Cable row station",
+  "tempo": "Pull in 1 s, 2-3 s back to a full stretch",
+  "stretchFocus": "The front, with your arms straight and shoulder blades pulled forward.",
+  "cue": "Chest up, pull to your belly, let the shoulder blades stretch forward each rep.",
+  "steps": [
+    "Sit with your feet on the platform, knees slightly bent, and take the handle.",
+    "Sit tall with straight arms.",
+    "Pull the handle to your belly, squeezing your shoulder blades together.",
+    "Let it go forward slowly until your arms are straight and your shoulder blades stretch forward. Your body stays mostly still."
+  ],
+  "mistakes": [
+    "Rocking the body back and forth",
+    "Shrugging the shoulders",
+    "Rounding the lower back to reach forward",
+    "Short reps"
+  ],
+  "video": "https://www.youtube.com/results?search_query=seated+cable+row+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Leverage_Iso_Row",
+      "name": "Row machine",
+      "equipment": "machine",
+      "why": "Chest supported, if the cable is busy."
+    },
+    {
+      "datasetId": "Dumbbell_Incline_Row",
+      "name": "Chest-supported dumbbell row",
+      "equipment": "dumbbell",
+      "why": "Lie face down on an incline bench. Log kg per dumbbell."
+    }
+  ]
+}

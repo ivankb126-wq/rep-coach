@@ -1,0 +1,39 @@
+{
+  "id": "machine-chest-press",
+  "muscles": [
+    "Chest",
+    "Front shoulders",
+    "Triceps"
+  ],
+  "equipment": "Chest press machine",
+  "tempo": "Press out, 2-3 s back",
+  "stretchFocus": "The back, with the handles beside your chest.",
+  "cue": "Deep stretch, controlled lowering.",
+  "steps": [
+    "Set the seat so the handles line up with the middle of your chest.",
+    "Sit with your back on the pad and shoulder blades pulled back.",
+    "Press the handles forward until your arms are nearly straight.",
+    "Let them come back slowly until you feel a deep stretch across your chest."
+  ],
+  "mistakes": [
+    "Seat too high or too low",
+    "Shoulders rolling forward",
+    "Letting the weight stack crash",
+    "Short range"
+  ],
+  "video": "https://www.youtube.com/results?search_query=machine+chest+press+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Dumbbell_Bench_Press",
+      "name": "Dumbbell bench press",
+      "equipment": "dumbbell",
+      "why": "Log kg per dumbbell."
+    },
+    {
+      "datasetId": "Smith_Machine_Bench_Press",
+      "name": "Smith machine bench press",
+      "equipment": "smith",
+      "why": "Count only the plates."
+    }
+  ]
+}

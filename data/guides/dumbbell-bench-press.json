@@ -1,0 +1,40 @@
+{
+  "id": "dumbbell-bench-press",
+  "muscles": [
+    "Chest",
+    "Front shoulders",
+    "Triceps"
+  ],
+  "equipment": "Dumbbells and a flat bench",
+  "tempo": "2-3 s down, short pause in the stretch, press up",
+  "stretchFocus": "The bottom, with the dumbbells level with your chest.",
+  "cue": "Shoulder blades back and down, lower slowly into a deep chest stretch.",
+  "steps": [
+    "Sit on the end of the bench with the dumbbells on your thighs. Lie back and use your knees to help bring them over your chest.",
+    "Squeeze your shoulder blades back and down. Feet flat on the floor.",
+    "Lower the dumbbells slowly to the sides of your chest, elbows about 45 degrees from your body.",
+    "Press up and slightly in until your arms are nearly straight. No need to touch the dumbbells together.",
+    "To finish, bring the dumbbells to your chest, then to your knees as you sit up."
+  ],
+  "mistakes": [
+    "Elbows flared straight out to the sides",
+    "Bouncing out of the bottom",
+    "Shoulders rolling forward at the top",
+    "Stopping halfway down"
+  ],
+  "video": "https://www.youtube.com/results?search_query=dumbbell+bench+press+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Leverage_Chest_Press",
+      "name": "Machine chest press",
+      "equipment": "machine",
+      "why": "If the benches or dumbbells are taken."
+    },
+    {
+      "datasetId": "Barbell_Bench_Press_-_Medium_Grip",
+      "name": "Barbell bench press",
+      "equipment": "barbell",
+      "why": "Only in a rack with the safety bars set."
+    }
+  ]
+}

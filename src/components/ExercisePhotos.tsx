@@ -1,24 +1,21 @@
 import { useState } from 'preact/hooks';
-import type { Exercise } from '../lib/types';
+import { DATASET_PAGE, imageUrl } from '../lib/dataset';
 import { IconClose, IconImage } from './icons';
 
 // Photos from the open free-exercise-db dataset (spec 4). Hotlinked, never copied into the repo.
-const RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
-const PAGE = 'https://github.com/yuhonas/free-exercise-db/tree/main/exercises';
+const LABELS = ['Start position', 'End position'];
 
-export function datasetIdFor(ex: Exercise, smith: boolean): string {
-  return smith && ex.altDatasetIds?.[0] ? ex.altDatasetIds[0] : ex.datasetId;
-}
-
-export function ExercisePhotos({ ex, smith }: { ex: Exercise; smith: boolean }) {
-  const id = datasetIdFor(ex, smith);
-  const [failed, setFailed] = useState(false);
+/**
+ * Start and end photos side by side. Tapping opens them full screen (swipe between them),
+ * or, when onOpen is given (on the workout screen), opens the exercise guide instead.
+ */
+export function ExercisePhotos({ datasetId, name, onOpen }: { datasetId: string; name: string; onOpen?: () => void }) {
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
-  const labels = ['Start position', 'End position'];
 
-  if (failed) {
+  if (failedId === datasetId) {
     return (
-      <a class="photo-fallback" href={`${PAGE}/${id}`} target="_blank" rel="noopener">
+      <a class="photo-fallback" href={`${DATASET_PAGE}/${datasetId}`} target="_blank" rel="noopener">
         <IconImage />
         Open in exercise library
       </a>
@@ -29,14 +26,21 @@ export function ExercisePhotos({ ex, smith }: { ex: Exercise; smith: boolean }) 
     <>
       <div class="photos">
         {[0, 1].map((i) => (
-          <button type="button" class="photo" aria-label={`${labels[i]}, full screen`} onClick={() => setViewer(i)}>
-            <img src={`${RAW}/${id}/${i}.jpg`} alt={`${ex.name}: ${labels[i]?.toLowerCase()}`} loading="lazy" onError={() => setFailed(true)} />
+          <button
+            type="button"
+            class="photo"
+            aria-label={onOpen ? `How to do ${name}` : `${LABELS[i]}, full screen`}
+            onClick={() => (onOpen ? onOpen() : setViewer(i))}
+          >
+            <img src={imageUrl(datasetId, i)} alt={`${name}: ${LABELS[i]?.toLowerCase()}`} loading="lazy" onError={() => setFailedId(datasetId)} />
           </button>
         ))}
       </div>
-      <div class="photo-credit">Photos: free-exercise-db (public domain)</div>
+      <div class="photo-credit">
+        {onOpen ? 'Tap the photos for the how-to guide. ' : ''}Photos: free-exercise-db (public domain)
+      </div>
       {viewer !== null && (
-        <div class="viewer" role="dialog" aria-modal="true" aria-label={`${ex.name} photos`}>
+        <div class="viewer" role="dialog" aria-modal="true" aria-label={`${name} photos`}>
           <button type="button" class="icon-btn viewer-close" aria-label="Close" onClick={() => setViewer(null)}>
             <IconClose />
           </button>
@@ -48,8 +52,8 @@ export function ExercisePhotos({ ex, smith }: { ex: Exercise; smith: boolean }) 
           >
             {[0, 1].map((i) => (
               <figure class="viewer-slide">
-                <img src={`${RAW}/${id}/${i}.jpg`} alt={`${ex.name}: ${labels[i]?.toLowerCase()}`} />
-                <figcaption>{labels[i]}. Swipe for the other one.</figcaption>
+                <img src={imageUrl(datasetId, i)} alt={`${name}: ${LABELS[i]?.toLowerCase()}`} />
+                <figcaption>{LABELS[i]}. Swipe for the other one.</figcaption>
               </figure>
             ))}
           </div>

@@ -1,0 +1,33 @@
+{
+  "id": "hammer-curl",
+  "muscles": [
+    "Biceps",
+    "Forearms"
+  ],
+  "equipment": "Dumbbell",
+  "tempo": "Curl in 1 s, 2-3 s down",
+  "stretchFocus": "The bottom, with your arm fully straight.",
+  "cue": "Thumb up, elbow still at your side. Right arm first.",
+  "steps": [
+    "Stand tall with a dumbbell in your hand, palm facing your body and thumb up.",
+    "Keep your elbow at your side.",
+    "Curl the dumbbell up without turning your wrist.",
+    "Lower slowly until the arm is straight.",
+    "Right arm first, then the left arm with the same number of reps."
+  ],
+  "mistakes": [
+    "Swinging the body",
+    "Elbow moving forward",
+    "Half reps",
+    "Rushing the way down"
+  ],
+  "video": "https://www.youtube.com/results?search_query=hammer+curl+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Incline_Hammer_Curls",
+      "name": "Incline hammer curl",
+      "equipment": "dumbbell",
+      "why": "Sit back on an incline bench for more stretch."
+    }
+  ]
+}

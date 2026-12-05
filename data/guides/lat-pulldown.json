@@ -1,0 +1,39 @@
+{
+  "id": "lat-pulldown",
+  "muscles": [
+    "Lats",
+    "Upper back",
+    "Biceps"
+  ],
+  "equipment": "Pulldown machine",
+  "tempo": "Pull in 1 s, 2-3 s up to a full stretch",
+  "stretchFocus": "The top, with your arms fully straight.",
+  "cue": "Arms fully straight at the top, then pull your elbows down to your sides.",
+  "steps": [
+    "Set the knee pad so your thighs are held down. Grip the bar a little wider than your shoulders.",
+    "Sit down with straight arms and lean back just a little.",
+    "Pull the bar to your upper chest by driving your elbows down and back.",
+    "Let it rise slowly until your arms are fully straight and you feel the stretch along your sides."
+  ],
+  "mistakes": [
+    "Leaning far back so it turns into a row",
+    "Pulling the bar behind your neck",
+    "Stopping before the arms are straight",
+    "Yanking the weight down with your body"
+  ],
+  "video": "https://www.youtube.com/results?search_query=lat+pulldown+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Band_Assisted_Pull-Up",
+      "name": "Assisted pull-up",
+      "equipment": "assisted",
+      "why": "Same muscles. Log the help; less help means stronger."
+    },
+    {
+      "datasetId": "Leverage_High_Row",
+      "name": "High row machine",
+      "equipment": "machine",
+      "why": "If the pulldown is busy."
+    }
+  ]
+}

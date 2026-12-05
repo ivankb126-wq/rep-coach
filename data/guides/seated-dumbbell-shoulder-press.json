@@ -1,0 +1,38 @@
+{
+  "id": "seated-dumbbell-shoulder-press",
+  "muscles": [
+    "Shoulders",
+    "Triceps"
+  ],
+  "equipment": "Dumbbells and a bench with a back rest",
+  "tempo": "2 s down, press up",
+  "stretchFocus": "The bottom, with the dumbbells at about ear height.",
+  "cue": "Back against the pad, lower to about ear height, press up.",
+  "steps": [
+    "Set the bench upright. Sit with the dumbbells on your thighs and bring them up to shoulder height.",
+    "Back against the pad, palms forward, elbows a little in front of your body.",
+    "Press up until your arms are nearly straight above your head.",
+    "Lower slowly to about ear height."
+  ],
+  "mistakes": [
+    "Arching the lower back off the pad",
+    "Lowering only halfway",
+    "Dumbbells drifting far forward",
+    "Banging the dumbbells together at the top"
+  ],
+  "video": "https://www.youtube.com/results?search_query=seated+dumbbell+shoulder+press+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Machine_Shoulder_Military_Press",
+      "name": "Shoulder press machine",
+      "equipment": "machine",
+      "why": "If the benches are busy."
+    },
+    {
+      "datasetId": "Smith_Machine_Overhead_Shoulder_Press",
+      "name": "Smith machine shoulder press",
+      "equipment": "smith",
+      "why": "Seated. Count only the plates."
+    }
+  ]
+}

@@ -6,12 +6,13 @@ import { TodayPage } from './pages/TodayPage';
 import { WorkoutPage } from './pages/WorkoutPage';
 import { useEffect, useState } from 'preact/hooks';
 import { isStorageBlocked, onStorageBlocked } from './lib/db';
-import { useRoute } from './lib/route';
+import { usePlace } from './lib/route';
+import { ExercisesPage, GuidePage, LibraryPage } from './pages/ExercisesPage';
 import { useSessions } from './lib/sessions';
 import { useSettings } from './lib/settings';
 
 export function App() {
-  const route = useRoute();
+  const { route, param } = usePlace();
   const settings = useSettings();
   const sessions = useSessions();
   const [blocked, setBlocked] = useState(isStorageBlocked());
@@ -43,13 +44,10 @@ export function App() {
           text="Body weight, your main lifts since week 1, right arm vs left arm and measurements will show here. Coming in milestone 5."
         />
       )}
-      {route === 'exercises' && (
-        <PlaceholderPage
-          title="Exercises"
-          text="Pictures and step-by-step guides for all 19 exercises in your plan, plus a search across 870+ exercises. Coming in milestone 3."
-        />
-      )}
-      {route !== 'workout' && <TabBar route={route === 'settings' ? 'today' : route} />}
+      {route === 'exercises' && <ExercisesPage settings={settings} />}
+      {route === 'exercise' && <GuidePage id={param} settings={settings} />}
+      {route === 'library' && <LibraryPage datasetId={param} />}
+      {route !== 'workout' && <TabBar route={route === 'settings' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
       <ToastHost />
     </div>
   );

@@ -1,0 +1,32 @@
+{
+  "id": "single-arm-cable-triceps-pushdown",
+  "muscles": [
+    "Triceps"
+  ],
+  "equipment": "Cable with a single handle",
+  "tempo": "Down in 1 s, 2 s up",
+  "stretchFocus": "The top, with your forearm just above level.",
+  "cue": "Elbow pinned to your side, push down until straight. Right arm first.",
+  "steps": [
+    "Attach a single handle to a high pulley. Stand close, facing the machine.",
+    "Hold the handle with your elbow pinned to your side.",
+    "Push down until your arm is straight, then squeeze for a moment.",
+    "Let it come back up slowly until your forearm is just above level.",
+    "Right arm first, then the left arm with the same number of reps."
+  ],
+  "mistakes": [
+    "Elbow drifting forward or out",
+    "Leaning over the handle to push with your body",
+    "Short reps",
+    "Letting the cable snap back up"
+  ],
+  "video": "https://www.youtube.com/results?search_query=single+arm+cable+triceps+pushdown+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+      "name": "Dumbbell kickback",
+      "equipment": "dumbbell",
+      "why": "If the cable is busy."
+    }
+  ]
+}

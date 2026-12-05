@@ -19,5 +19,8 @@ jobs:
       - run: npm ci
       - name: Lint, type check, tests and program.json schema check
         run: npm run check
+
+      - name: Check free-exercise-db ids (images are only reported)
+        run: npm run check:dataset
       - name: Build
         run: npm run build

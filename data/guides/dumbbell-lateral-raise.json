@@ -1,0 +1,37 @@
+{
+  "id": "dumbbell-lateral-raise",
+  "muscles": [
+    "Side shoulders"
+  ],
+  "equipment": "Dumbbells",
+  "tempo": "Up in 1 s, 2-3 s down",
+  "stretchFocus": "The bottom, with the dumbbells by your sides.",
+  "cue": "Light weight. Lead with your elbows to shoulder height, lower slowly.",
+  "steps": [
+    "Stand tall with a light dumbbell in each hand at your sides, elbows slightly bent.",
+    "Lean forward a little and raise the dumbbells out to the sides, leading with your elbows.",
+    "Stop when your arms are about level with your shoulders.",
+    "Lower slowly and keep the tension; do not rest at the bottom."
+  ],
+  "mistakes": [
+    "Swinging the body to get the weight up",
+    "Shrugging the shoulders up to the ears",
+    "Lifting far above shoulder height",
+    "Going heavy with short reps"
+  ],
+  "video": "https://www.youtube.com/results?search_query=dumbbell+lateral+raise+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Cable_Seated_Lateral_Raise",
+      "name": "Cable lateral raise",
+      "equipment": "cable",
+      "why": "Even tension all the way. One arm at a time is fine."
+    },
+    {
+      "datasetId": "Seated_Side_Lateral_Raise",
+      "name": "Seated lateral raise",
+      "equipment": "dumbbell",
+      "why": "Harder to cheat; use a little less weight."
+    }
+  ]
+}

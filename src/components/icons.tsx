@@ -97,3 +97,16 @@ export const IconImage = ({ size = 30 }: P) => (
     <path d="M21 16l-5-5-8 8" />
   </svg>
 );
+
+export const IconSearch = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M16 16l4.5 4.5" />
+  </svg>
+);
+
+export const IconChevronRight = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);

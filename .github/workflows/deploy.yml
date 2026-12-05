@@ -35,6 +35,9 @@ jobs:
       - name: Lint, type check, tests and program.json schema check
         run: npm run check
 
+      - name: Check free-exercise-db ids (images are only reported)
+        run: npm run check:dataset
+
       - name: Read Pages settings
         id: pages
         uses: actions/configure-pages@v6

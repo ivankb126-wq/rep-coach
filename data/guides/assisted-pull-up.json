@@ -1,0 +1,40 @@
+{
+  "id": "assisted-pull-up",
+  "muscles": [
+    "Lats",
+    "Upper back",
+    "Biceps"
+  ],
+  "equipment": "Assisted pull-up machine",
+  "tempo": "Up in 1 s, 2-3 s down to a full hang",
+  "stretchFocus": "The bottom, hanging with straight arms.",
+  "cue": "Full hang at the bottom, chest up to the handles. Less help over time.",
+  "steps": [
+    "Pick the help on the machine. More help makes it easier; the app logs the help, so less is progress.",
+    "Kneel or stand on the pad and grip the handles a little wider than your shoulders, or use the neutral handles.",
+    "Start from a full hang with straight arms.",
+    "Pull until your chin is over the handles, driving your elbows down.",
+    "Lower slowly back to a full hang."
+  ],
+  "mistakes": [
+    "Stopping before a full hang",
+    "Kicking or swinging",
+    "Shrugging the shoulders to the ears",
+    "So much help that it feels easy"
+  ],
+  "video": "https://www.youtube.com/results?search_query=assisted+pull+up+machine+proper+form",
+  "swaps": [
+    {
+      "datasetId": "V-Bar_Pulldown",
+      "name": "Neutral-grip pulldown",
+      "equipment": "machine",
+      "why": "The alternative from your program."
+    },
+    {
+      "datasetId": "Underhand_Cable_Pulldowns",
+      "name": "Underhand pulldown",
+      "equipment": "machine",
+      "why": "If there is no V-bar handle."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "incline-dumbbell-curl",
+  "muscles": [
+    "Biceps"
+  ],
+  "equipment": "Dumbbell and an incline bench",
+  "tempo": "Curl in 1 s, 2-3 s down",
+  "stretchFocus": "The bottom, with your arm hanging straight behind your body.",
+  "cue": "Upper arm stays still behind you, full stretch at the bottom. Right arm first.",
+  "steps": [
+    "Set the bench to about 45-60 degrees and sit back with a dumbbell, arm hanging straight down.",
+    "Keep your back and head on the bench. Your upper arm does not move.",
+    "Curl the dumbbell up, turning your palm to face you.",
+    "Lower slowly until the arm is fully straight again.",
+    "Right arm first, then the left arm with the same number of reps."
+  ],
+  "mistakes": [
+    "Elbow drifting forward",
+    "Shoulders lifting off the bench",
+    "Stopping before the arm is straight",
+    "Swinging the weight"
+  ],
+  "video": "https://www.youtube.com/results?search_query=incline+dumbbell+curl+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Seated_Dumbbell_Curl",
+      "name": "Seated dumbbell curl",
+      "equipment": "dumbbell",
+      "why": "If no incline bench is free."
+    },
+    {
+      "datasetId": "Dumbbell_Bicep_Curl",
+      "name": "Standing dumbbell curl",
+      "equipment": "dumbbell",
+      "why": "Keep your elbow at your side."
+    }
+  ]
+}

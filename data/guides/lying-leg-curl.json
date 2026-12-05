@@ -1,0 +1,37 @@
+{
+  "id": "lying-leg-curl",
+  "muscles": [
+    "Hamstrings"
+  ],
+  "equipment": "Lying leg curl machine",
+  "tempo": "Curl in 1 s, 2-3 s down",
+  "stretchFocus": "The bottom, with your legs almost straight.",
+  "cue": "Hips down on the pad, curl all the way, lower slowly.",
+  "steps": [
+    "Lie face down with your knees just past the end of the pad, lined up with the pivot.",
+    "Put the roller just above your heels and hold the handles.",
+    "Curl your heels toward your bottom while your hips stay on the pad.",
+    "Lower slowly until your legs are almost straight."
+  ],
+  "mistakes": [
+    "Hips lifting off the pad",
+    "Swinging the weight up",
+    "Dropping the weight on the way down",
+    "Half reps"
+  ],
+  "video": "https://www.youtube.com/results?search_query=lying+leg+curl+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Seated_Leg_Curl",
+      "name": "Seated leg curl",
+      "equipment": "machine",
+      "why": "Same muscle if the lying one is busy."
+    },
+    {
+      "datasetId": "Standing_Leg_Curl",
+      "name": "Standing leg curl",
+      "equipment": "machine",
+      "why": "One leg at a time; log the reps per leg."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "back-squat",
+  "muscles": [
+    "Quads",
+    "Glutes",
+    "Inner thighs"
+  ],
+  "equipment": "Smith machine or barbell",
+  "tempo": "2-3 s down, no bounce, up with intent",
+  "stretchFocus": "The bottom, with your thighs at or below parallel.",
+  "cue": "Big breath and brace, sit down between your heels, thighs at least parallel.",
+  "steps": [
+    "Set the bar just below shoulder height and step under it so it rests on your upper back, not your neck.",
+    "Feet about shoulder width, toes turned out a little. On the Smith machine, stand with your feet a little in front of the bar.",
+    "Take a big breath, tighten your belly and lift the bar off the hooks.",
+    "Sit down between your heels until your thighs are at least parallel. Knees follow your toes and may pass them; that is fine.",
+    "Push the floor away with your whole foot and stand up, breathing out near the top."
+  ],
+  "mistakes": [
+    "Heels lifting off the floor",
+    "Knees caving inwards",
+    "Lower back rounding at the bottom",
+    "So heavy that you stop short of parallel"
+  ],
+  "video": "https://www.youtube.com/results?search_query=back+squat+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Hack_Squat",
+      "name": "Hack squat machine",
+      "equipment": "machine",
+      "why": "If the Smith machine and racks are busy."
+    },
+    {
+      "datasetId": "Leg_Press",
+      "name": "Leg press",
+      "equipment": "machine",
+      "why": "Same muscles with no bar on your back."
+    }
+  ]
+}

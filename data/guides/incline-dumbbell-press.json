@@ -1,0 +1,39 @@
+{
+  "id": "incline-dumbbell-press",
+  "muscles": [
+    "Upper chest",
+    "Front shoulders",
+    "Triceps"
+  ],
+  "equipment": "Dumbbells and an incline bench",
+  "tempo": "2-3 s down, press up",
+  "stretchFocus": "The bottom, with the dumbbells beside your upper chest.",
+  "cue": "Bench at about 30 degrees, lower slowly into a deep stretch.",
+  "steps": [
+    "Set the bench to about 30 degrees. Sit back with the dumbbells on your thighs and bring them up to your shoulders.",
+    "Shoulder blades back and down, feet flat on the floor.",
+    "Press the dumbbells up over your upper chest.",
+    "Lower slowly to the sides of your upper chest, elbows about 45 degrees out."
+  ],
+  "mistakes": [
+    "Bench too steep, so it becomes a shoulder press",
+    "Elbows flared wide",
+    "Bouncing at the bottom",
+    "Lifting your hips off the bench"
+  ],
+  "video": "https://www.youtube.com/results?search_query=incline+dumbbell+press+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Smith_Machine_Incline_Bench_Press",
+      "name": "Smith machine incline press",
+      "equipment": "smith",
+      "why": "Count only the plates."
+    },
+    {
+      "datasetId": "Leverage_Incline_Chest_Press",
+      "name": "Incline chest press machine",
+      "equipment": "machine",
+      "why": "If the benches are busy."
+    }
+  ]
+}

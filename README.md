@@ -26,7 +26,7 @@ Every push to `main` runs the checks and publishes the site to GitHub Pages (`.g
 
 1. Skeleton and plan (done): Today and Plan screens, moving days, settings for start date, weekly days and colours (Deep Sea, or Deep Sea Bloom).
 2. Workout flow (done): set screen, logging, rest timer, progression, right-arm rules, warm-up, lighter weeks, gym equipment, backup.
-3. Exercise library: photos, written guides, swaps.
+3. Exercise library (done): photos, written guides for the 19 exercises (data/guides), swaps for busy machines, search across free-exercise-db, your own video links.
 4. Runs and water.
 5. Progress and food.
 6. Polish and install (offline mode, help page).

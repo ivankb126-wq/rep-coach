@@ -26,6 +26,8 @@ export interface AppSettings extends PlanSettings {
   jointPainDate: string | null;
   /** Last backup export (ms), for the weekly reminder. */
   lastBackupAt: number | null;
+  /** YouTube videos Ivan picked, by plan exercise id (spec 4: replaces the search link). */
+  videoLinks: Record<string, string>;
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -44,6 +46,7 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     lighterDeclinedWeeks: [],
     jointPainDate: null,
     lastBackupAt: null,
+    videoLinks: {},
   };
 }
 
@@ -90,7 +93,21 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     lighterDeclinedWeeks: weeks(r.lighterDeclinedWeeks),
     jointPainDate: typeof r.jointPainDate === 'string' && isValidISO(r.jointPainDate) ? r.jointPainDate : null,
     lastBackupAt: typeof r.lastBackupAt === 'number' ? r.lastBackupAt : null,
+    videoLinks: cleanVideoLinks(r.videoLinks),
   };
+}
+
+/** Only YouTube links are kept (the guide opens them in a new tab). */
+export function isYouTubeLink(url: string): boolean {
+  return /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\/\S+$/.test(url.trim());
+}
+
+function cleanVideoLinks(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, url] of Object.entries(raw)) if (typeof url === 'string' && isYouTubeLink(url)) out[id] = url.trim();
+  }
+  return out;
 }
 
 /** "2, 4, 6, 12.5" or "2 4 6" to a sorted list of weights. Commas and spaces separate; a dot marks halves. */

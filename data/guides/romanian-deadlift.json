@@ -1,0 +1,39 @@
+{
+  "id": "romanian-deadlift",
+  "muscles": [
+    "Hamstrings",
+    "Glutes",
+    "Lower back"
+  ],
+  "equipment": "Barbell",
+  "tempo": "2-3 s down, up with intent",
+  "stretchFocus": "The bottom, with a strong stretch in the back of your thighs.",
+  "cue": "Back flat, push your hips back until the hamstrings stretch. Never to failure.",
+  "steps": [
+    "Stand with the bar in your hands, feet hip width, knees slightly bent.",
+    "Brace your belly and push your hips back. The bar slides down close to your thighs.",
+    "Keep your back flat. Stop when you feel a strong stretch in your hamstrings, often around mid-shin.",
+    "Drive your hips forward to stand tall. Do not lean back at the top."
+  ],
+  "mistakes": [
+    "Rounding the back",
+    "Bending the knees into a squat",
+    "Letting the bar drift away from your legs",
+    "Going lower than your back can stay flat"
+  ],
+  "video": "https://www.youtube.com/results?search_query=romanian+deadlift+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Stiff-Legged_Dumbbell_Deadlift",
+      "name": "Dumbbell Romanian deadlift",
+      "equipment": "dumbbell",
+      "why": "Same movement. Log kg per dumbbell."
+    },
+    {
+      "datasetId": "Smith_Machine_Stiff-Legged_Deadlift",
+      "name": "Smith machine Romanian deadlift",
+      "equipment": "smith",
+      "why": "Count only the plates."
+    }
+  ]
+}

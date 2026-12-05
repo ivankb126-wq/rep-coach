@@ -1,0 +1,37 @@
+{
+  "id": "seated-leg-curl",
+  "muscles": [
+    "Hamstrings"
+  ],
+  "equipment": "Seated leg curl machine",
+  "tempo": "Curl in 1 s, 2-3 s back, no slamming",
+  "stretchFocus": "The start, with your legs almost straight.",
+  "cue": "Thigh pad locked down, curl all the way, let it back slowly.",
+  "steps": [
+    "Line up your knees with the pivot of the machine. Lock the thigh pad down firmly.",
+    "Put the lower pad just above your heels and hold the handles.",
+    "Curl your heels down and back as far as they go.",
+    "Return slowly until your legs are almost straight."
+  ],
+  "mistakes": [
+    "Thigh pad too loose, so you lift off the seat",
+    "Knees not lined up with the pivot",
+    "Short, fast reps",
+    "Letting the weight crash at the top"
+  ],
+  "video": "https://www.youtube.com/results?search_query=seated+leg+curl+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Lying_Leg_Curls",
+      "name": "Lying leg curl",
+      "equipment": "machine",
+      "why": "Same muscle if the seated one is busy."
+    },
+    {
+      "datasetId": "Standing_Leg_Curl",
+      "name": "Standing leg curl",
+      "equipment": "machine",
+      "why": "One leg at a time; log the reps per leg."
+    }
+  ]
+}

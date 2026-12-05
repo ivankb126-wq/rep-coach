@@ -1,0 +1,32 @@
+{
+  "id": "overhead-cable-triceps-extension",
+  "muscles": [
+    "Triceps"
+  ],
+  "equipment": "Cable with a single handle",
+  "tempo": "Up in 1 s, 2-3 s down into the stretch",
+  "stretchFocus": "The bottom, with your hand behind your head.",
+  "cue": "Elbow points up and stays still, deep stretch behind your head. Right arm first.",
+  "steps": [
+    "Set the pulley low and attach a single handle. Turn your back to the machine.",
+    "Bring the handle behind your head, elbow pointing up next to your head.",
+    "Straighten your arm overhead without moving the elbow.",
+    "Lower slowly until you feel a stretch in the back of your arm.",
+    "Right arm first, then the left arm with the same number of reps."
+  ],
+  "mistakes": [
+    "Elbow flaring out to the side",
+    "Arching the lower back",
+    "Short range at the bottom",
+    "Pushing with the shoulder"
+  ],
+  "video": "https://www.youtube.com/results?search_query=single+arm+overhead+cable+triceps+extension+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Standing_One-Arm_Dumbbell_Triceps_Extension",
+      "name": "One-arm overhead dumbbell extension",
+      "equipment": "dumbbell",
+      "why": "Same stretch with a dumbbell."
+    }
+  ]
+}

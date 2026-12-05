@@ -1,0 +1,37 @@
+{
+  "id": "standing-calf-raise",
+  "muscles": [
+    "Calves"
+  ],
+  "equipment": "Standing calf raise machine",
+  "tempo": "Up in 1 s, pause 1-2 s at the bottom, 2 s down",
+  "stretchFocus": "The bottom, with your heels as low as they go.",
+  "cue": "Pause 1-2 s in the bottom stretch, then rise high on your toes.",
+  "steps": [
+    "Stand on the edge of the step on the balls of your feet, shoulders under the pads.",
+    "Knees straight but not locked.",
+    "Lower your heels as far as they go and pause for 1-2 seconds.",
+    "Rise up as high as you can on your toes, then lower slowly."
+  ],
+  "mistakes": [
+    "Bouncing at the bottom",
+    "Bending the knees to help",
+    "Half reps",
+    "Rushing"
+  ],
+  "video": "https://www.youtube.com/results?search_query=standing+calf+raise+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Calf_Press_On_The_Leg_Press_Machine",
+      "name": "Calf press on the leg press",
+      "equipment": "machine",
+      "why": "Same muscle; pause at the bottom."
+    },
+    {
+      "datasetId": "Smith_Machine_Calf_Raise",
+      "name": "Smith machine calf raise",
+      "equipment": "smith",
+      "why": "Stand on a plate or step. Count only the plates."
+    }
+  ]
+}

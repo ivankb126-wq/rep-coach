@@ -1,0 +1,39 @@
+{
+  "id": "leg-press",
+  "muscles": [
+    "Quads",
+    "Glutes"
+  ],
+  "equipment": "Leg press machine",
+  "tempo": "2-3 s down, no bounce",
+  "stretchFocus": "The bottom, with your knees deep toward your chest.",
+  "cue": "As deep as you can while your lower back stays on the pad. Never to failure.",
+  "steps": [
+    "Sit with your back and hips flat on the pad. Feet shoulder width in the middle of the platform.",
+    "Push the platform up and release the safety handles.",
+    "Lower slowly, knees following your toes, as deep as you can while your lower back stays on the pad.",
+    "Press back up through your whole foot without locking your knees hard.",
+    "Put the safety handles back before you get out."
+  ],
+  "mistakes": [
+    "Hips lifting off the seat at the bottom",
+    "Knees caving inwards",
+    "Locking the knees hard at the top",
+    "Heavy, short reps"
+  ],
+  "video": "https://www.youtube.com/results?search_query=leg+press+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Hack_Squat",
+      "name": "Hack squat machine",
+      "equipment": "machine",
+      "why": "Same muscles."
+    },
+    {
+      "datasetId": "Smith_Machine_Squat",
+      "name": "Smith machine squat",
+      "equipment": "smith",
+      "why": "Count only the plates."
+    }
+  ]
+}

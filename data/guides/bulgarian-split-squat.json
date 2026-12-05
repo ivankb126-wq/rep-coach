@@ -1,0 +1,39 @@
+{
+  "id": "bulgarian-split-squat",
+  "muscles": [
+    "Quads",
+    "Glutes"
+  ],
+  "equipment": "Dumbbells and a bench",
+  "tempo": "2-3 s down, up with intent",
+  "stretchFocus": "The bottom, with your rear knee close to the floor.",
+  "cue": "Go deep, rear knee close to the floor, whole front foot on the ground.",
+  "steps": [
+    "Stand about a big step in front of a bench and rest the top of your rear foot on it. Hold a dumbbell in each hand.",
+    "Keep most of your weight on the front foot.",
+    "Lower straight down until your rear knee is close to the floor.",
+    "Push through your whole front foot to come back up.",
+    "Do all reps on one leg, then the other. Log the reps for one leg."
+  ],
+  "mistakes": [
+    "Front foot too close, so the heel lifts",
+    "Pushing off with the back foot",
+    "Front knee caving in",
+    "Too heavy to keep your balance"
+  ],
+  "video": "https://www.youtube.com/results?search_query=bulgarian+split+squat+proper+form",
+  "swaps": [
+    {
+      "datasetId": "Smith_Single-Leg_Split_Squat",
+      "name": "Smith machine split squat",
+      "equipment": "smith",
+      "why": "Easier to balance. Count only the plates."
+    },
+    {
+      "datasetId": "Dumbbell_Lunges",
+      "name": "Dumbbell lunge",
+      "equipment": "dumbbell",
+      "why": "If no bench is free. Reps per leg."
+    }
+  ]
+}

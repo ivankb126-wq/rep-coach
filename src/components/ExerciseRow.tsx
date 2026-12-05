@@ -5,6 +5,7 @@ import { getSessions } from '../lib/sessions';
 import { getSettings } from '../lib/settings';
 import { bestSet, historyFor, stalledNow } from '../lib/workout';
 import type { Exercise, Program } from '../lib/types';
+import { href } from '../lib/route';
 import { IconChevronDown } from './icons';
 
 interface Props {
@@ -81,6 +82,9 @@ export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter = false }: 
       {open && (
         <div class="ex-more">
           {ex.nameNote && <p class="muted">{ex.nameNote}</p>}
+          <a class="btn-outline" style="align-self:flex-start" href={href('exercise', ex.id)}>
+            How to do it
+          </a>
           <p>{ex.note}</p>
           <div class="tag-row">
             <span class="tag">{ex.type === 'compound' ? 'Big lift' : 'Small lift'}</span>

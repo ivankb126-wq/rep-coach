@@ -39,7 +39,7 @@ export interface LoggedSet {
 
 export interface SessionExercise {
   exerciseId: string;
-  /** History key: exercise id, plus "@smith" when done on the Smith machine. */
+  /** History key: exercise id, plus "@smith" on the Smith machine, or "~<dataset id>" for a swap. */
   key: string;
   kind: LoadKind;
   restSec: number;
@@ -49,6 +49,13 @@ export interface SessionExercise {
   skipped?: boolean;
   /** Weight after "Drop 10%" for this session. */
   dropToKg?: number;
+  /** Swapped for today (machine busy): the swap's dataset id. Its history is kept apart. */
+  swapId?: string;
+}
+
+/** History key for a swap, so a leg press never counts as a squat. */
+export function swapHistoryKey(exerciseId: string, datasetId: string): string {
+  return `${exerciseId}~${datasetId}`;
 }
 
 export interface WorkoutSession {
