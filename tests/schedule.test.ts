@@ -16,7 +16,7 @@ import {
   weekNumber,
   type PlanSettings,
 } from '../src/lib/schedule';
-import { cleanSettings, defaultSettings } from '../src/lib/settings';
+import { cleanSettings, defaultSettings, parseKgList } from '../src/lib/settings';
 
 const START = '2026-12-07'; // a Monday
 const base = (): PlanSettings => ({ startDate: START, weekTemplate: defaultTemplate(p), overrides: {} });
@@ -134,6 +134,11 @@ describe('weeks and schedule', () => {
 });
 
 describe('settings', () => {
+  it('reads a typed list of weights', () => {
+    expect(parseKgList('2, 4 6,12.5 ;  4, abc, -3')).toEqual([2, 4, 6, 12.5]);
+    expect(parseKgList('')).toEqual([]);
+  });
+
   it('defaults to the next Monday and the program schedule', () => {
     const s = defaultSettings(p, '2026-12-05');
     expect(s.startDate).toBe('2026-12-07');

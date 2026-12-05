@@ -10,9 +10,10 @@ interface Props {
   /** Dates outside the program are shown faded. */
   inProgram: (d: ISODate) => boolean;
   onSelect: (d: ISODate) => void;
+  statusOf?: (d: ISODate) => 'done' | 'missed' | undefined;
 }
 
-export function WeekStrip({ dates, settings, today, selected, inProgram, onSelect }: Props) {
+export function WeekStrip({ dates, settings, today, selected, inProgram, onSelect, statusOf }: Props) {
   return (
     <div class="week-strip" role="group" aria-label="This week">
       {dates.map((d) => {
@@ -21,13 +22,15 @@ export function WeekStrip({ dates, settings, today, selected, inProgram, onSelec
         if (d === selected) cls.push('selected');
         if (d < today) cls.push('past');
         if (!inProgram(d)) cls.push('outside');
-        const label = inProgram(d) ? stripLabel(sessionsOn(settings, d)) : '';
+        const status = inProgram(d) ? statusOf?.(d) : undefined;
+        if (status) cls.push(status);
+        const label = inProgram(d) ? (status === 'done' ? 'Done' : stripLabel(sessionsOn(settings, d))) : '';
         return (
           <button
             type="button"
             class={cls.join(' ')}
             aria-pressed={d === selected}
-            aria-label={`${weekdayShort(weekdayIndex(d))}${label ? `, ${label}` : ''}${d === today ? ', today' : ''}`}
+            aria-label={`${weekdayShort(weekdayIndex(d))}${label ? `, ${label}` : ''}${status === 'missed' ? ', missed' : ''}${d === today ? ', today' : ''}`}
             onClick={() => onSelect(d)}
           >
             <span class="d">{weekdayShort(weekdayIndex(d))}</span>

@@ -8,7 +8,7 @@ import { IconDrop, IconWalk } from './icons';
 
 interface Props {
   p: Program;
-  settings: PlanSettings & { extraRightArmSet: boolean };
+  settings: PlanSettings & { extraRightArmSet: boolean; lighterWeeks: number[] };
   date: ISODate;
   week: number;
 }
@@ -34,7 +34,7 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
       minutes += run.totalMin.min;
       minutesMax += run.totalMin.max;
     } else {
-      const s = summarizeWorkout(p, p.workouts[k], week, settings.extraRightArmSet);
+      const s = summarizeWorkout(p, p.workouts[k], week, settings.extraRightArmSet, settings.lighterWeeks.includes(week));
       exercises += s.exercises;
       hardSets += s.hardSets;
       minutes += s.minutes;
@@ -68,19 +68,20 @@ export function DayContent({ p, settings, date, week }: Props) {
         </>
       )}
       {gym.map((k) => (
-        <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} showTitle={multi} />
+        <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} lighter={settings.lighterWeeks.includes(week)} showTitle={multi} />
       ))}
       {hasRun && <RunCard p={p} settings={settings} date={date} week={week} showSameDay={gym.length > 0} />}
     </>
   );
 }
 
-function WorkoutList({ p, k, week, extraRightArm, showTitle }: { p: Program; k: WorkoutKey; week: number; extraRightArm: boolean; showTitle: boolean }) {
+function WorkoutList({ p, k, week, extraRightArm, lighter, showTitle }: { p: Program; k: WorkoutKey; week: number; extraRightArm: boolean; lighter: boolean; showTitle: boolean }) {
   const w = p.workouts[k];
   const first = w.exercises[0];
   return (
     <>
       {showTitle && <h2 class="section">{w.name}</h2>}
+      {lighter && <div class="soft-card"><b>Lighter week:</b> half the sets, same weights. Then carry on as normal.</div>}
       <div class="card small sub">
         <b class="muted" style="display:block;margin-bottom:2px">Warm-up</b>
         {p.warmup.bikeMin} min easy bike, then {p.warmup.sets.length} lighter sets of {first?.name.toLowerCase()} (
@@ -88,7 +89,7 @@ function WorkoutList({ p, k, week, extraRightArm, showTitle }: { p: Program; k: 
       </div>
       <div class="ex-list">
         {w.exercises.map((ex, i) => (
-          <ExerciseRow key={ex.id} p={p} ex={ex} n={i + 1} week={week} extraRightArm={extraRightArm} />
+          <ExerciseRow key={ex.id} p={p} ex={ex} n={i + 1} week={week} extraRightArm={extraRightArm} lighter={lighter} />
         ))}
       </div>
     </>

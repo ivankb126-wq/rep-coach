@@ -1,5 +1,9 @@
 import { useState } from 'preact/hooks';
-import { formatRest, hasExtraRightArmSet, lastSetToFailureAllowed, phaseForWeek, rangeText, setsForWeek } from '../lib/program';
+import { formatKg, historyKey, loadKind, workingSets } from '../lib/engine';
+import { formatRest, hasExtraRightArmSet, lastSetToFailureAllowed, phaseForWeek, rangeText } from '../lib/program';
+import { getSessions } from '../lib/sessions';
+import { getSettings } from '../lib/settings';
+import { bestSet, historyFor, stalledNow } from '../lib/workout';
 import type { Exercise, Program } from '../lib/types';
 import { IconChevronDown } from './icons';
 
@@ -9,16 +13,17 @@ interface Props {
   n: number;
   week: number;
   extraRightArm: boolean;
+  lighter?: boolean;
 }
 
 export const RIGHT_ARM_SAFETY =
   'Stop and see a doctor or physiotherapist if you feel pain at the old fracture sites, sharp joint pain, or numbness or tingling in the hand. Normal muscle burn and next-day soreness are fine.';
 
-export function planLine(p: Program, ex: Exercise, week: number, extraRightArm: boolean): string {
-  const sets = setsForWeek(p, ex, week);
+export function planLine(p: Program, ex: Exercise, week: number, extraRightArm: boolean, lighter = false): string {
+  const sets = workingSets(p, ex, week, lighter);
   let s = `${sets} × ${rangeText(ex.reps)}`;
   if (ex.perLeg) s += ' per leg';
-  if (hasExtraRightArmSet(p, ex, week, extraRightArm)) s += ' + 1 right arm';
+  if (!lighter && hasExtraRightArmSet(p, ex, week, extraRightArm)) s += ' + 1 right arm';
   s += ex.side === 'oneArm' ? ' · right arm first' : ` · rest ${formatRest(ex.restSec)}`;
   return s;
 }
@@ -31,8 +36,22 @@ const EQUIPMENT: Record<Exercise['equipment'], string> = {
   assisted: 'Assisted',
 };
 
-export function ExerciseRow({ p, ex, n, week, extraRightArm }: Props) {
+/** Last time's best set and whether the lift has stalled, from the workout log. */
+function lastInfo(p: Program, ex: Exercise): { best: string; stalled: boolean } {
+  const settings = getSettings();
+  if (!settings) return { best: 'New', stalled: false };
+  const kind = loadKind(ex, settings.gym);
+  const h = historyFor(getSessions(), historyKey(ex, kind));
+  const last = h[h.length - 1];
+  if (!last) return { best: 'New', stalled: false };
+  const b = bestSet(last, kind);
+  const w = kind === 'assisted' ? `${formatKg(b.weightKg)} kg help` : `${formatKg(b.weightKg)} kg`;
+  return { best: `${w} × ${b.reps}`, stalled: stalledNow(p, h, kind) };
+}
+
+export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter = false }: Props) {
   const [open, setOpen] = useState(false);
+  const info = lastInfo(p, ex);
   const phase = phaseForWeek(p, week);
   const failureOk = lastSetToFailureAllowed(p, ex, week);
   return (
@@ -44,11 +63,17 @@ export function ExerciseRow({ p, ex, n, week, extraRightArm }: Props) {
             {ex.name}
           </span>
           <span class="ex-plan" style="display:block">
-            {planLine(p, ex, week, extraRightArm)}
+            {planLine(p, ex, week, extraRightArm, lighter)}
           </span>
         </span>
-        {/* Last time's best set arrives with logging (milestone 2). */}
-        <span class="ex-last">New</span>
+        <span class="ex-last" style={info.best === 'New' ? undefined : { color: 'var(--ink)' }}>
+          {info.best}
+          {info.stalled && (
+            <span class="warning-text" style="display:block;font-size:11px">
+              Stalled
+            </span>
+          )}
+        </span>
         <span class="muted" style={{ transform: open ? 'rotate(180deg)' : undefined, display: 'flex' }}>
           <IconChevronDown />
         </span>

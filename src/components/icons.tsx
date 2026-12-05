@@ -83,3 +83,17 @@ export const IconWalk = ({ size = 22 }: P) => (
     <path d="M9.5 21l2.5-6 2.5 2.5V21M8 12.5l2-4.5 4 1.5 2.5 3M12 15l-1.5-4.5" />
   </svg>
 );
+
+export const IconCheck = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const IconImage = ({ size = 30 }: P) => (
+  <svg {...base(size)} stroke-width={1.6}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-8 8" />
+  </svg>
+);

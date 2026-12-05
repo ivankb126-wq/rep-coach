@@ -51,17 +51,18 @@ export interface WorkoutSummary {
  * sets x (work + rest). One-arm and per-leg sets count the work twice, because each side is done
  * separately. The extra right-arm set adds one set of work and rest.
  */
-export function summarizeWorkout(p: Program, workout: Workout, week: number, extraRightArm: boolean): WorkoutSummary {
+export function summarizeWorkout(p: Program, workout: Workout, week: number, extraRightArm: boolean, lighter = false): WorkoutSummary {
   const e = p.rules.estimate;
   let sec = p.warmup.bikeMin * 60 + p.warmup.sets.length * (e.workSec + e.warmupRestSec);
   let hardSets = 0;
   let extraRightArmSets = 0;
   for (const ex of workout.exercises) {
-    const sets = setsForWeek(p, ex, week);
+    const written = setsForWeek(p, ex, week);
+    const sets = lighter ? Math.max(1, Math.round(written * p.rules.lighterWeekSetsFactor)) : written;
     const sides = ex.side === 'oneArm' || ex.perLeg ? 2 : 1;
     sec += e.setupSec + sets * (e.workSec * sides + ex.restSec);
     hardSets += sets;
-    if (hasExtraRightArmSet(p, ex, week, extraRightArm)) {
+    if (!lighter && hasExtraRightArmSet(p, ex, week, extraRightArm)) {
       sec += e.workSec + ex.restSec;
       extraRightArmSets += 1;
     }

@@ -1,4 +1,6 @@
 import { IconBack } from '../components/icons';
+import { BackupSection, GymSection, LighterWeeksSection, RestSection } from '../components/SettingsSections';
+import type { WorkoutSession } from '../lib/workout';
 import { formatLong, isValidISO } from '../lib/dates';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
@@ -29,7 +31,7 @@ function fromValue(v: string): SessionKey[] {
   return v ? (v.split('+') as SessionKey[]) : [];
 }
 
-export function SettingsPage({ settings }: { settings: AppSettings }) {
+export function SettingsPage({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
   const end = programEnd(p, settings);
   const warnings = templateWarnings(settings.weekTemplate);
   const counts = new Map<SessionKey, number>();
@@ -133,6 +135,11 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
           />
         </label>
       </div>
+
+      <GymSection settings={settings} />
+      <RestSection settings={settings} />
+      <LighterWeeksSection settings={settings} />
+      <BackupSection settings={settings} sessions={sessions} />
 
       <h2 class="section">Colours</h2>
       <div class="card">

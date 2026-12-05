@@ -1,0 +1,716 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { IconBack, IconCheck } from '../components/icons';
+import { ExercisePhotos } from '../components/ExercisePhotos';
+import { RIGHT_ARM_SAFETY } from '../components/ExerciseRow';
+import { Sheet, toast } from '../components/ui';
+import { beep, unlockAudio, useNow, useWakeLock } from '../lib/device';
+import {
+  formatClock,
+  formatKg,
+  nudge,
+  restAfter,
+  restRemainingSec,
+  restTotalSec,
+  type LoadKind,
+  type Step,
+} from '../lib/engine';
+import { program as p } from '../lib/program';
+import { href } from '../lib/route';
+import { activeSession, useSessions } from '../lib/sessions';
+import { getSettings, updateSettings, type AppSettings } from '../lib/settings';
+import {
+  addRestTime,
+  contextFor,
+  discardWorkout,
+  editSet,
+  endRest,
+  finishWorkout,
+  goToExercise,
+  logCurrentStep,
+  setDrop,
+  skipExercise,
+  undoLastSet,
+} from '../lib/workout-actions';
+import {
+  currentStep,
+  dropSuggestion,
+  exerciseById,
+  isExerciseDone,
+  isSessionComplete,
+  progressionHint,
+  progressionSets,
+  stalledNow,
+  stepLabel,
+  suggestFor,
+  totalSteps,
+  type LoggedSet,
+  type SessionExercise,
+  type WorkoutSession,
+} from '../lib/workout';
+
+const EQUIPMENT: Record<LoadKind, string> = {
+  barbell: 'Barbell',
+  smith: 'Smith machine',
+  dumbbell: 'Dumbbells',
+  machine: 'Machine',
+  cable: 'Cable',
+  assisted: 'Assisted machine or band',
+};
+
+function weightLabel(kind: LoadKind): string {
+  if (kind === 'assisted') return 'Assistance, kg';
+  if (kind === 'dumbbell') return 'Kg each';
+  if (kind === 'smith') return 'Plates kg (no bar)';
+  return 'Weight, kg';
+}
+
+function setValue(s: LoggedSet, kind: LoadKind): string {
+  if (s.kind === 'bike') return 'done';
+  const w = s.weightKg !== undefined ? `${formatKg(s.weightKg)} kg` : '';
+  const r = s.reps !== undefined ? ` × ${s.reps}` : '';
+  const rir = s.rir !== undefined ? ` · ${s.rir >= 3 ? '3+' : s.rir} left` : '';
+  return `${kind === 'assisted' && w ? `${w} help` : w}${r}${rir}`;
+}
+
+export function WorkoutPage({ settings }: { settings: AppSettings }) {
+  const sessions = useSessions();
+  const s = sessions ? activeSession(sessions) : null;
+  const wake = useWakeLock(!!s);
+
+  useEffect(() => {
+    if (wake === 'unsupported' || wake === 'failed') {
+      toast('This phone could not keep the screen on. Set Auto-Lock to a longer time while you train.');
+    }
+  }, [wake]);
+
+  if (!sessions) return <div class="screen" />;
+  if (!s) {
+    return (
+      <div class="screen">
+        <h1 class="title" style="margin-top:28px">
+          No workout running
+        </h1>
+        <div class="card sub">
+          Start one from <a href={href('today')}>Today</a>.
+        </div>
+      </div>
+    );
+  }
+  if (s.rest) return <RestView s={s} settings={settings} />;
+  if (isSessionComplete(s)) return <FinishView s={s} settings={settings} />;
+  return <SetView s={s} settings={settings} />;
+}
+
+function WorkoutHeader({ s, backLabel, onBack, right }: { s: WorkoutSession; backLabel: string; onBack?: () => void; right?: string }) {
+  const now = useNow(true, 1000);
+  const { done, total } = totalSteps(s);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const elapsed = formatClock((now - s.startedAt) / 1000);
+  return (
+    <>
+      <div class="w-header">
+        {onBack ? (
+          <button type="button" class="w-back" onClick={onBack}>
+            <IconBack size={20} />
+            {backLabel}
+          </button>
+        ) : (
+          <a class="w-back" href={href('today')}>
+            <IconBack size={20} />
+            {backLabel}
+          </a>
+        )}
+        <div class="w-meta">{right ? `${right} · ${elapsed}` : elapsed}</div>
+      </div>
+      <div class="w-progress" aria-hidden="true">
+        <div style={{ width: `${pct}%` }} />
+      </div>
+    </>
+  );
+}
+
+// ---------------- Set screen ----------------
+
+function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
+  const [sheet, setSheet] = useState<'exercises' | { edit: number } | null>(null);
+  const se = s.exercises[s.current] as SessionExercise;
+  const step = currentStep(se) as Step;
+  const c = contextFor(s, s.current, settings);
+  const sug = suggestFor(c, step);
+  const ex = c.ex;
+  const stalled = stalledNow(p, c.history, se.kind);
+  const noWorkYet = progressionSets(se).length === 0;
+  const drop = stalled && noWorkYet && se.dropToKg === undefined ? dropSuggestion(c) : null;
+  const stepKey = `${s.id}-${s.current}-${se.sets.length}`;
+
+  return (
+    <div class="w-screen">
+      <WorkoutHeader s={s} backLabel={p.workouts[s.workout].name} right={`Exercise ${s.current + 1} of ${s.exercises.length}`} />
+      <div class="w-body">
+        <div>
+          <h1 class="title" style="font-size:30px">
+            {ex.name}
+          </h1>
+          <div class="small muted" style="margin-top:2px">
+            {ex.region === 'lower' ? 'Lower body' : 'Upper body'} · {EQUIPMENT[se.kind]}
+            {ex.perLeg ? ' · reps per leg' : ''}
+          </div>
+        </div>
+
+        <ExercisePhotos ex={ex} smith={se.kind === 'smith'} />
+
+        {drop !== null && (
+          <div class="cue-card" style="display:flex;flex-direction:column;gap:8px">
+            <span>
+              <b>No progress for {p.rules.stall.sessions} sessions.</b> Check sleep and food first. If those are fine, drop about{' '}
+              {p.rules.stall.dropPercent}% and build back up.
+            </span>
+            <button type="button" class="btn-outline" style="align-self:flex-start" onClick={() => setDrop(s, s.current, drop)}>
+              Drop {p.rules.stall.dropPercent}% (to {formatKg(drop)} kg)
+            </button>
+          </div>
+        )}
+
+        <div class="card set-list">
+          {se.steps.map((st, i) => {
+            const logged = se.sets[i];
+            const isNow = i === se.sets.length;
+            if (logged) {
+              const editable = logged.kind !== 'bike';
+              return (
+                <button type="button" class="set-row done" aria-label={`${stepLabel(st)}: ${setValue(logged, se.kind)}${editable ? ', tap to change' : ''}`} disabled={!editable} onClick={() => editable && setSheet({ edit: i })}>
+                  <span class="muted">{stepLabel(st)}</span>
+                  <span class="set-val">
+                    {setValue(logged, se.kind)}
+                    <IconCheck size={14} />
+                  </span>
+                </button>
+              );
+            }
+            return (
+              <div class={`set-row${isNow ? ' now' : ''}`}>
+                <span>{isNow ? `${stepLabel(st)} · now` : stepLabel(st)}</span>
+                <span>{isNow ? (st.kind === 'bike' ? `${p.warmup.bikeMin} min` : `target ${targetShort(st, sug.reps, ex)}`) : 'to do'}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <StepPanel key={stepKey} s={s} se={se} step={step} sug={sug} />
+
+        <button type="button" class="link-btn" onClick={() => setSheet('exercises')}>
+          All exercises, skip or change order
+        </button>
+      </div>
+
+      {sheet === 'exercises' && <ExercisesSheet s={s} onClose={() => setSheet(null)} />}
+      {sheet && typeof sheet === 'object' && (
+        <EditSetSheet s={s} se={se} index={sheet.edit} settings={settings} onClose={() => setSheet(null)} />
+      )}
+    </div>
+  );
+}
+
+function targetShort(st: Step, reps: number, ex: { reps: { min: number; max: number } }): string {
+  if (st.kind === 'warmup') return `× ${st.reps}`;
+  if (st.kind === 'work' && st.side === 'left') return `${reps} reps`;
+  return `${ex.reps.min}-${ex.reps.max} reps`;
+}
+
+function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercise; step: Step; sug: ReturnType<typeof suggestFor> }) {
+  const ex = exerciseById(p, se.exerciseId);
+  const [weight, setWeight] = useState<number | null>(sug.weightKg);
+  const [weightText, setWeightText] = useState(sug.weightKg !== null ? formatKg(sug.weightKg) : '');
+  const [reps, setReps] = useState(sug.reps);
+  const [rir, setRir] = useState<number | null>(null);
+  const needsRir = step.kind === 'work' || step.kind === 'extraRight';
+
+  const changeWeight = (kg: number | null) => {
+    setWeight(kg);
+    setWeightText(kg !== null ? formatKg(kg) : '');
+  };
+
+  // Done button text: what happens next.
+  const isLastStepOfExercise = se.sets.length + 1 >= se.steps.length;
+  const othersOpen = s.exercises.some((e, i) => i !== s.current && !isExerciseDone(e));
+  const lastOfWorkout = isLastStepOfExercise && !othersOpen;
+  const rest = restAfter(p, step, se.restSec, lastOfWorkout);
+  let doneLabel = 'Done';
+  if (step.kind === 'bike') doneLabel = 'Done, start warm-up sets';
+  else if (step.kind === 'work' && step.side === 'right') doneLabel = 'Done, now left arm';
+  else if (lastOfWorkout) doneLabel = 'Done, finish workout';
+  else if (rest > 0) doneLabel = `Done, start ${formatClock(rest)} rest`;
+
+  const canDone = step.kind === 'bike' || (weight !== null && weight >= 0 && reps > 0 && (!needsRir || rir !== null));
+
+  const onDone = () => {
+    unlockAudio();
+    if (step.kind === 'bike') {
+      logCurrentStep(s, {});
+      return;
+    }
+    logCurrentStep(s, { weightKg: weight ?? 0, reps, ...(needsRir && rir !== null ? { rir } : {}) });
+  };
+
+  if (step.kind === 'bike') {
+    return (
+      <>
+        <div class="card">
+          <div class="card-title">Warm up on the bike</div>
+          <div class="sub small">{sug.target} Then two light warm-up sets of {ex.name.toLowerCase()}. Warm-up sets never count for progress.</div>
+        </div>
+        <div class="w-action">
+          <button type="button" class="btn-grad" onClick={onDone}>
+            {doneLabel}
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  const side = step.kind === 'work' && step.side ? (step.side === 'right' ? 'Right arm' : 'Left arm') : step.kind === 'extraRight' ? 'Right arm only' : null;
+
+  return (
+    <>
+      <div class={`target-line${side ? ' with-side' : ''}`}>
+        {side && <span class="side-chip">{side}</span>}
+        <span>{sug.target}</span>
+      </div>
+      {se.kind === 'smith' && <div class="small muted">Smith machine: count only the plates, not the bar.</div>}
+
+      <div class="steppers">
+        <div class="stepper">
+          <div class="stepper-label">{weightLabel(se.kind)}</div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" aria-label="Less" onClick={() => changeWeight(nudge(se.kind, weight ?? 0, -1, gym()))}>
+              −
+            </button>
+            <label class="stepper-value">
+              <input
+                class="big-input"
+                inputMode="decimal"
+                aria-label={weightLabel(se.kind)}
+                placeholder="--"
+                value={weightText}
+                onInput={(e) => {
+                  const t = (e.target as HTMLInputElement).value.replace(',', '.');
+                  setWeightText(t);
+                  const n = Number.parseFloat(t);
+                  setWeight(Number.isFinite(n) && n >= 0 ? n : null);
+                }}
+              />
+            </label>
+            <button type="button" class="step-btn" aria-label="More" onClick={() => changeWeight(nudge(se.kind, weight ?? 0, 1, gym()))}>
+              +
+            </button>
+          </div>
+        </div>
+        <div class="stepper">
+          <div class="stepper-label">Reps{ex.perLeg ? ' per leg' : ''}</div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" aria-label="Fewer reps" onClick={() => setReps(Math.max(0, reps - 1))}>
+              −
+            </button>
+            <span class="stepper-value">
+              <span class="big-num">{reps}</span>
+            </span>
+            <button
+              type="button"
+              class="step-btn"
+              aria-label="More reps"
+              disabled={sug.maxReps !== undefined && reps >= sug.maxReps}
+              onClick={() => setReps(Math.min(sug.maxReps ?? 60, reps + 1))}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {needsRir && (
+        <div>
+          <div class="small" style="font-weight:600;margin-bottom:6px">
+            How many more could you have done?
+          </div>
+          <div class="rir-chips" role="radiogroup" aria-label="Reps in reserve">
+            {[0, 1, 2, 3].map((v) => (
+              <button type="button" role="radio" aria-checked={rir === v} class={`rir-chip${rir === v ? ' on' : ''}`} onClick={() => setRir(v)}>
+                {v === 3 ? '3+' : v}
+              </button>
+            ))}
+          </div>
+          {rir === 0 && ex.noFailure && <div class="warning-text small" style="margin-top:6px">Stop 1-2 short on this lift.</div>}
+        </div>
+      )}
+
+      <div class="cue-card">
+        <b>Cue:</b> {ex.note}
+        {ex.noFailure ? ' Never to failure on this lift.' : ''}
+      </div>
+      {ex.side === 'oneArm' && <div class="small warning-text">{RIGHT_ARM_SAFETY}</div>}
+
+      <div class="w-action">
+        <button type="button" class="btn-grad" disabled={!canDone} onClick={onDone}>
+          {doneLabel}
+        </button>
+        {!canDone && needsRir && weight !== null && <div class="small muted center">Tap how many reps you had left.</div>}
+        {!canDone && weight === null && <div class="small muted center">Enter the weight you used.</div>}
+      </div>
+    </>
+  );
+}
+
+/** The gym list lives in settings; read it at click time. */
+function gym(): AppSettings['gym'] {
+  return (getSettings() as AppSettings).gym;
+}
+
+// ---------------- Rest screen ----------------
+
+function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
+  const rest = s.rest!;
+  const now = useNow(true, 250);
+  const remaining = restRemainingSec(rest, now);
+  const total = restTotalSec(rest);
+  const over = remaining <= 0;
+  const beeped = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (over && beeped.current !== rest.endsAt && document.visibilityState === 'visible') {
+      // Only sound it if the rest ended in the last few seconds (not when reopening much later).
+      if (now - rest.endsAt < 5000) beep();
+      beeped.current = rest.endsAt;
+    }
+  }, [over, rest.endsAt, now]);
+
+  const worked = s.exercises[rest.exercise] as SessionExercise;
+  const workedEx = exerciseById(p, worked.exerciseId);
+  const hint = progressionHint(contextFor(s, rest.exercise, settings));
+  const nextSe = s.exercises[s.current] as SessionExercise;
+  const nextStep = currentStep(nextSe);
+  const nextEx = exerciseById(p, nextSe.exerciseId);
+  const nextSug = nextStep ? suggestFor(contextFor(s, s.current, settings), nextStep) : null;
+  const sameExercise = s.current === rest.exercise;
+  const workDone = worked.sets.filter((x) => x.kind === 'work' && x.side !== 'left').length;
+  const workTotal = worked.steps.filter((x) => x.kind === 'work' && x.side !== 'left').length;
+
+  const nextTitle = nextStep
+    ? `${sameExercise ? '' : `${nextEx.name}: `}${stepLabel(nextStep)}${nextSug?.weightKg !== null && nextSug?.weightKg !== undefined ? ` · ${formatKg(nextSug.weightKg)} kg` : ''}${
+        nextStep.kind === 'warmup' ? ` × ${nextStep.reps}` : nextStep.kind === 'bike' ? '' : ` × ${nextEx.reps.min}-${nextEx.reps.max}`
+      }`
+    : 'Finish';
+  const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextEx.name.toLowerCase()}`) : 'Rest a little longer';
+  const offset = 628.3 * (1 - (total ? remaining / total : 0));
+
+  return (
+    <div class="w-screen rest-screen">
+      <WorkoutHeader s={s} backLabel={workedEx.name} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
+      <div class="rest-top">
+        <div class="rest-word">REST</div>
+        <div class="ring-wrap">
+          <svg width="240" height="240" viewBox="0 0 240 240" role="img" aria-label={`${formatClock(remaining)} rest left`}>
+            <defs>
+              <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style={{ stopColor: 'var(--ring-a)' }} />
+                <stop offset="1" style={{ stopColor: 'var(--ring-b)' }} />
+              </linearGradient>
+            </defs>
+            <circle cx="120" cy="120" r="100" fill="none" stroke="var(--surface-2)" stroke-width="14" />
+            <circle
+              cx="120"
+              cy="120"
+              r="100"
+              fill="none"
+              stroke="url(#ring)"
+              stroke-width="14"
+              stroke-linecap="round"
+              stroke-dasharray="628.3"
+              stroke-dashoffset={offset.toFixed(1)}
+              transform="rotate(-90 120 120)"
+            />
+          </svg>
+          <div class="ring-center">
+            <div class="clock">{formatClock(remaining)}</div>
+            <div class="small muted">of {formatClock(total)}</div>
+          </div>
+        </div>
+        <div class="rest-btns">
+          <button type="button" class="btn-plain" onClick={() => addRestTime(s, 30)}>
+            +30 s
+          </button>
+          <button type="button" class="btn-plain" onClick={() => endRest(s)}>
+            Skip rest
+          </button>
+        </div>
+        {workedEx.longRestOk && !over && worked.sets[worked.sets.length - 1]?.kind !== 'warmup' && <div class="small sub center">Still out of breath? Take up to 3 min.</div>}
+      </div>
+
+      <div class="w-body" style="padding-top:12px">
+        <div class="card">
+          <div class="small muted">Up next</div>
+          <div class="up-next">{nextTitle}</div>
+          {nextSug && nextStep?.kind !== 'bike' && <div class="small sub" style="margin-top:4px">{nextSug.target}</div>}
+        </div>
+        {hint && (
+          <div class="card hint-card">
+            <span class="hint-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </span>
+            <span class="small sub">{hint}</span>
+          </div>
+        )}
+        <div class="w-action">
+          <button type="button" class={over ? 'btn-grad' : 'btn-idle'} onClick={() => endRest(s)}>
+            {goLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Finish ----------------
+
+function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
+  const [pain, setPain] = useState<boolean | null>(null);
+  const now = useNow(true, 1000);
+  const workSets = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.kind === 'work' || x.kind === 'extraRight').length, 0);
+  const skipped = s.exercises.filter((e) => e.skipped && e.sets.length < e.steps.length);
+
+  const finish = () => {
+    finishWorkout(s, pain === true);
+    if (pain) updateSettings((x) => ({ ...x, jointPainDate: s.date }));
+    location.hash = '#/today';
+    toast('Workout saved.');
+  };
+
+  return (
+    <div class="w-screen">
+      <WorkoutHeader s={s} backLabel="Today" />
+      <div class="w-body">
+        <h1 class="title">Workout done</h1>
+        <div class="card">
+          <div class="stats" style="margin-top:0">
+            <span>
+              <b>{formatClock((now - s.startedAt) / 1000)}</b>time
+            </span>
+            <span>
+              <b>{workSets}</b>sets
+            </span>
+            <span>
+              <b>{s.exercises.filter((e) => e.sets.some((x) => x.kind === 'work')).length}</b>exercises
+            </span>
+          </div>
+        </div>
+
+        <h2 class="section">Next time</h2>
+        <div class="ex-list">
+          {s.exercises.map((e, i) => {
+            if (!e.sets.some((x) => x.kind === 'work')) return null;
+            const ex = exerciseById(p, e.exerciseId);
+            return (
+              <div class="card small">
+                <b>{ex.name}</b>
+                <div class="sub">{progressionHint(contextFor(s, i, settings))}</div>
+              </div>
+            );
+          })}
+        </div>
+        {skipped.length > 0 && (
+          <div class="small muted">
+            Skipped: {skipped.map((e) => exerciseById(p, e.exerciseId).name).join(', ')}.{' '}
+            <button type="button" class="link-btn" style="padding:0;min-height:0" onClick={() => goToExercise(s, s.exercises.indexOf(skipped[0]!))}>
+              Do it now
+            </button>
+          </div>
+        )}
+
+        <div>
+          <div class="small" style="font-weight:600;margin-bottom:6px">
+            Any joint pain today?
+          </div>
+          <div class="rir-chips" style="grid-template-columns:1fr 1fr">
+            <button type="button" class={`rir-chip${pain === false ? ' on' : ''}`} onClick={() => setPain(false)}>
+              No
+            </button>
+            <button type="button" class={`rir-chip${pain === true ? ' on' : ''}`} onClick={() => setPain(true)}>
+              Yes
+            </button>
+          </div>
+          {pain && <div class="small warning-text" style="margin-top:6px">The app will offer a lighter week. Sharp pain, or pain at the old fracture sites: see a doctor or physiotherapist.</div>}
+        </div>
+
+        <div class="w-action">
+          <button type="button" class="btn-grad" disabled={pain === null} onClick={finish}>
+            Finish workout
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Sheets ----------------
+
+function ExercisesSheet({ s, onClose }: { s: WorkoutSession; onClose: () => void }) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const cur = s.exercises[s.current] as SessionExercise;
+  return (
+    <Sheet title={p.workouts[s.workout].name} onClose={onClose}>
+      <div class="move-grid">
+        {s.exercises.map((e, i) => {
+          const ex = exerciseById(p, e.exerciseId);
+          const done = e.sets.length >= e.steps.length;
+          const status = done ? 'Done' : e.skipped ? 'Skipped' : e.sets.length ? `${e.sets.length} of ${e.steps.length} logged` : 'To do';
+          return (
+            <div class="move-row">
+              <span>
+                <b>{ex.name}</b> <span class="muted small">{i === s.current ? 'Now' : status}</span>
+              </span>
+              {!done && i !== s.current && (
+                <span class="btns">
+                  <button
+                    type="button"
+                    class="btn-outline"
+                    onClick={() => {
+                      goToExercise(s, i);
+                      onClose();
+                    }}
+                  >
+                    Do now
+                  </button>
+                </span>
+              )}
+              {!done && i === s.current && (
+                <span class="btns">
+                  <button
+                    type="button"
+                    class="btn-plain"
+                    onClick={() => {
+                      skipExercise(s, i);
+                      onClose();
+                    }}
+                  >
+                    Skip
+                  </button>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div class="small muted">Machine busy? Do another exercise now and come back later. Skipped exercises can be done at the end.</div>
+      {cur.sets.length > 0 && (
+        <button
+          type="button"
+          class="link-btn"
+          onClick={() => {
+            undoLastSet(s, s.current);
+            onClose();
+          }}
+        >
+          Undo the last logged set
+        </button>
+      )}
+      <button
+        type="button"
+        class="link-btn"
+        onClick={() => {
+          s.exercises.forEach((e, i) => {
+            if (!isExerciseDone(e)) skipExercise(activeSession() ?? s, i);
+          });
+          onClose();
+        }}
+      >
+        End the workout here
+      </button>
+      {!confirmDiscard ? (
+        <button type="button" class="link-btn" style="color:var(--muted)" onClick={() => setConfirmDiscard(true)}>
+          Delete this workout
+        </button>
+      ) : (
+        <div class="card small">
+          Delete this workout and everything logged in it? This cannot be undone.
+          <div class="tag-row" style="margin-top:8px">
+            <button
+              type="button"
+              class="btn-plain"
+              onClick={() => {
+                discardWorkout(s);
+                location.hash = '#/today';
+              }}
+            >
+              Delete
+            </button>
+            <button type="button" class="btn-outline" onClick={() => setConfirmDiscard(false)}>
+              Keep it
+            </button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function EditSetSheet({ s, se, index, settings, onClose }: { s: WorkoutSession; se: SessionExercise; index: number; settings: AppSettings; onClose: () => void }) {
+  const set = se.sets[index] as LoggedSet;
+  const [weight, setWeight] = useState(set.weightKg ?? 0);
+  const [reps, setReps] = useState(set.reps ?? 0);
+  const [rir, setRir] = useState<number | undefined>(set.rir);
+  const step = se.steps[index] as Step;
+  return (
+    <Sheet title={`Change ${stepLabel(step).toLowerCase()}`} onClose={onClose}>
+      <div class="steppers">
+        <div class="stepper">
+          <div class="stepper-label">{weightLabel(se.kind)}</div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" aria-label="Less" onClick={() => setWeight(nudge(se.kind, weight, -1, settings.gym))}>
+              −
+            </button>
+            <span class="stepper-value">
+              <span class="big-num">{formatKg(weight)}</span>
+            </span>
+            <button type="button" class="step-btn" aria-label="More" onClick={() => setWeight(nudge(se.kind, weight, 1, settings.gym))}>
+              +
+            </button>
+          </div>
+        </div>
+        <div class="stepper">
+          <div class="stepper-label">Reps</div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" aria-label="Fewer reps" onClick={() => setReps(Math.max(0, reps - 1))}>
+              −
+            </button>
+            <span class="stepper-value">
+              <span class="big-num">{reps}</span>
+            </span>
+            <button type="button" class="step-btn" aria-label="More reps" onClick={() => setReps(reps + 1)}>
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+      {rir !== undefined && (
+        <div class="rir-chips">
+          {[0, 1, 2, 3].map((v) => (
+            <button type="button" class={`rir-chip${rir === v ? ' on' : ''}`} onClick={() => setRir(v)}>
+              {v === 3 ? '3+' : v}
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        class="btn-grad"
+        onClick={() => {
+          editSet(s, s.current, index, { weightKg: weight, reps, ...(rir !== undefined ? { rir } : {}) });
+          onClose();
+        }}
+      >
+        Save
+      </button>
+    </Sheet>
+  );
+}

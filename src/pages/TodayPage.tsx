@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DayContent, dayStats } from '../components/DayContent';
-import { IconGear, IconPlay } from '../components/icons';
+import { IconCheck, IconGear, IconPlay } from '../components/icons';
 import { toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
+import { exportBackup } from '../lib/backup';
 import { formatLong, todayISO, type ISODate } from '../lib/dates';
 import { dayTitle, phaseLabel } from '../lib/labels';
 import { phaseForWeek, program as p } from '../lib/program';
 import { href } from '../lib/route';
 import { programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
-import type { AppSettings } from '../lib/settings';
+import { activeSession, getSessions } from '../lib/sessions';
+import { updateSettings, type AppSettings } from '../lib/settings';
+import { backupDue, dayStatus, finishedOn, isWorkoutDone, lighterOffer } from '../lib/status';
+import type { WorkoutKey } from '../lib/types';
+import { goToWorkout, startWorkout } from '../lib/workout-actions';
+import type { WorkoutSession } from '../lib/workout';
 
 /** Today's date, refreshed when the app comes back to the front (it may stay open overnight). */
 export function useToday(): ISODate {
@@ -21,7 +27,12 @@ export function useToday(): ISODate {
   return today;
 }
 
-export function TodayPage({ settings }: { settings: AppSettings }) {
+function timeOf(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export function TodayPage({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
   const today = useToday();
   const end = programEnd(p, settings);
   const status = today < settings.startDate ? 'before' : today > end ? 'after' : 'during';
@@ -36,11 +47,30 @@ export function TodayPage({ settings }: { settings: AppSettings }) {
   const stats = inProgram(selected) ? dayStats(p, settings, selected, week) : null;
   const progress = Math.round(programProgress(p, settings, today) * 100);
   const isToday = selected === today;
-  const showAction = isToday && status === 'during' && list.length > 0;
-  const gymFirst = list.find((k) => k !== 'run');
+  const active = activeSession(sessions);
+  const gymToday = list.filter((k): k is WorkoutKey => k !== 'run');
+  const nextGym = gymToday.find((k) => !isWorkoutDone(sessions, selected, k));
+  const doneHere = finishedOn(sessions, selected);
+  const hasRun = list.includes('run');
+  const offer = status === 'during' ? lighterOffer(p, settings, sessions, today) : null;
+  const showBackup = backupDue(settings, sessions, Date.now());
+
+  let action: { label: string; run: () => void } | null = null;
+  if (active) {
+    action = { label: 'Continue workout', run: goToWorkout };
+  } else if (isToday && status === 'during' && nextGym) {
+    action = {
+      label: 'Start workout',
+      run: () => {
+        if (!startWorkout(nextGym, today, weekNumber(settings, today), settings)) toast('Another workout is still open.');
+      },
+    };
+  } else if (isToday && status === 'during' && hasRun) {
+    action = { label: 'Start run', run: () => toast('The run timer comes in milestone 4.') };
+  }
 
   return (
-    <div class={`screen${showAction ? ' has-action' : ''}`}>
+    <div class={`screen${action ? ' has-action' : ''}`}>
       <div class="topbar">
         <div class="wordmark">REP COACH</div>
         <div class="topbar-right">
@@ -69,6 +99,12 @@ export function TodayPage({ settings }: { settings: AppSettings }) {
             </div>
           )}
 
+          {active && (
+            <div class="soft-card">
+              <b>{p.workouts[active.workout].name} is in progress</b> (started {timeOf(active.startedAt)}). Tap Continue workout to carry on.
+            </div>
+          )}
+
           <WeekStrip
             dates={weekDates(settings, week)}
             settings={settings}
@@ -76,6 +112,7 @@ export function TodayPage({ settings }: { settings: AppSettings }) {
             selected={selected}
             inProgram={inProgram}
             onSelect={setSelected}
+            statusOf={(d) => dayStatus(settings, sessions, d, today)}
           />
 
           {!isToday && status === 'during' && (
@@ -83,6 +120,49 @@ export function TodayPage({ settings }: { settings: AppSettings }) {
               Back to today
             </button>
           )}
+
+          {offer && (
+            <div class="cue-card offer-card">
+              <span>
+                {offer.reason === 'pain' ? (
+                  <>
+                    <b>You marked joint pain.</b> A lighter week helps: half the sets, same weights.
+                  </>
+                ) : (
+                  <>
+                    <b>{offer.stalled} exercises stopped improving.</b> A lighter week with half the sets often gets things moving again.
+                  </>
+                )}
+              </span>
+              <span class="tag-row">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  onClick={() => {
+                    updateSettings((s) => ({ ...s, lighterWeeks: [...s.lighterWeeks, offer.week] }));
+                    toast(`Week ${offer.week} is now a lighter week.`);
+                  }}
+                >
+                  Make week {offer.week} lighter
+                </button>
+                <button type="button" class="btn-plain" onClick={() => updateSettings((s) => ({ ...s, lighterDeclinedWeeks: [...s.lighterDeclinedWeeks, offer.week] }))}>
+                  Not now
+                </button>
+              </span>
+            </div>
+          )}
+
+          {doneHere.map((s) => (
+            <div class="card" style="display:flex;gap:10px;align-items:center">
+              <span style="color:var(--accent);display:flex">
+                <IconCheck size={22} />
+              </span>
+              <span class="small">
+                <b>{p.workouts[s.workout].name} done</b> at {timeOf(s.finishedAt as number)},{' '}
+                {s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.kind === 'work' || x.kind === 'extraRight').length, 0)} sets.
+              </span>
+            </div>
+          ))}
 
           <div class="card">
             <div class="progress-head">
@@ -115,20 +195,35 @@ export function TodayPage({ settings }: { settings: AppSettings }) {
           </div>
 
           <DayContent p={p} settings={settings} date={selected} week={week} />
+
+          {showBackup && (
+            <div class="card offer-card">
+              <span class="small sub">
+                <b>Back up your workouts.</b> iPhone can clear website data, so save a backup file about once a week.
+              </span>
+              <button
+                type="button"
+                class="btn-outline"
+                style="align-self:flex-start"
+                onClick={async () => {
+                  if (await exportBackup(settings, getSessions())) {
+                    updateSettings((s) => ({ ...s, lastBackupAt: Date.now() }));
+                    toast('Backup saved.');
+                  }
+                }}
+              >
+                Save a backup now
+              </button>
+            </div>
+          )}
         </>
       )}
 
-      {showAction && (
+      {action && (
         <div class="action-bar">
-          <button
-            type="button"
-            class="btn-grad"
-            onClick={() =>
-              toast(gymFirst ? 'The workout screen comes in the next update (milestone 2).' : 'The run timer comes in milestone 4.')
-            }
-          >
+          <button type="button" class="btn-grad" onClick={action.run}>
             <IconPlay />
-            {gymFirst ? 'Start workout' : 'Start run'}
+            {action.label}
           </button>
         </div>
       )}

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 
 // Hash routes (#/plan) work on GitHub Pages without server rules and keep the iPhone back swipe sensible.
-export type Route = 'today' | 'plan' | 'progress' | 'exercises' | 'settings';
-const ROUTES: readonly Route[] = ['today', 'plan', 'progress', 'exercises', 'settings'];
+export type Route = 'today' | 'plan' | 'progress' | 'exercises' | 'settings' | 'workout';
+const ROUTES: readonly Route[] = ['today', 'plan', 'progress', 'exercises', 'settings', 'workout'];
 
 export function parseRoute(hash: string): Route {
   const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0] ?? '';

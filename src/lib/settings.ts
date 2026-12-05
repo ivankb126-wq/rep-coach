@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'preact/hooks';
 import { isValidISO, nextMonday, todayISO } from './dates';
 import { kvGet, kvSet } from './db';
+import { DEFAULT_GYM, type GymSettings } from './engine';
 import { program } from './program';
 import { defaultTemplate, normalizeStart, type PlanSettings } from './schedule';
 import type { Program, SessionKey } from './types';
+
+export type ColorTheme = 'deep' | 'bloom';
 
 export interface AppSettings extends PlanSettings {
   /** Weeks 1-8 optional extra right-arm set (spec 3e), default on. */
   extraRightArmSet: boolean;
   /** Colour theme: Deep Sea (default, mint to blue) or Deep Sea Bloom (blue, purple, pink). */
   colorTheme: ColorTheme;
+  /** Ivan's gym: dumbbells, plates, Smith machine. */
+  gym: GymSettings;
+  /** Rest overrides in seconds; null uses the program (120 s big lifts, 90 s small ones). */
+  restCompoundSec: number | null;
+  restIsolationSec: number | null;
+  /** Program weeks done as a lighter week (half the sets). */
+  lighterWeeks: number[];
+  /** Weeks where the lighter-week offer was turned down. */
+  lighterDeclinedWeeks: number[];
+  /** Last time joint pain was marked after a workout. */
+  jointPainDate: string | null;
+  /** Last backup export (ms), for the weekly reminder. */
+  lastBackupAt: number | null;
 }
 
-export type ColorTheme = 'deep' | 'bloom';
-
-const KEY = 'settings';
+export const SETTINGS_KEY = 'settings';
 
 export function defaultSettings(p: Program, today: string = todayISO()): AppSettings {
   return {
@@ -23,10 +37,31 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     overrides: {},
     extraRightArmSet: true,
     colorTheme: 'deep',
+    gym: { ...DEFAULT_GYM, dumbbellsKg: [...DEFAULT_GYM.dumbbellsKg], platesKg: [...DEFAULT_GYM.platesKg] },
+    restCompoundSec: null,
+    restIsolationSec: null,
+    lighterWeeks: [],
+    lighterDeclinedWeeks: [],
+    jointPainDate: null,
+    lastBackupAt: null,
   };
 }
 
 const SESSION_KEYS: readonly SessionKey[] = ['A', 'B', 'C', 'run'];
+
+const isNumList = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0);
+const restOrNull = (v: unknown): number | null => (typeof v === 'number' && v >= 30 && v <= 600 ? v : null);
+
+function cleanGym(raw: unknown): GymSettings {
+  const g = (raw && typeof raw === 'object' ? raw : {}) as Partial<GymSettings>;
+  return {
+    dumbbellsKg: isNumList(g.dumbbellsKg) && g.dumbbellsKg.length > 0 ? [...g.dumbbellsKg].sort((a, b) => a - b) : [...DEFAULT_GYM.dumbbellsKg],
+    platesKg: isNumList(g.platesKg) && g.platesKg.some((x) => x > 0) ? [...g.platesKg].sort((a, b) => a - b) : [...DEFAULT_GYM.platesKg],
+    barbellKg: typeof g.barbellKg === 'number' && g.barbellKg >= 0 && g.barbellKg <= 40 ? g.barbellKg : DEFAULT_GYM.barbellKg,
+    smithMachine: typeof g.smithMachine === 'boolean' ? g.smithMachine : DEFAULT_GYM.smithMachine,
+    squatOnSmith: typeof g.squatOnSmith === 'boolean' ? g.squatOnSmith : DEFAULT_GYM.squatOnSmith,
+  };
+}
 
 /** Accepts stored or imported settings, repairing anything missing or broken. */
 export function cleanSettings(p: Program, raw: unknown): AppSettings {
@@ -40,6 +75,7 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
   if (r.overrides && typeof r.overrides === 'object') {
     for (const [d, v] of Object.entries(r.overrides)) if (isValidISO(d) && isSessions(v)) overrides[d] = v;
   }
+  const weeks = (v: unknown) => (isNumList(v) ? v.filter((w) => Number.isInteger(w) && w >= 1 && w <= p.weeks) : []);
   return {
     startDate: typeof r.startDate === 'string' && isValidISO(r.startDate) ? normalizeStart(r.startDate) : base.startDate,
     weekTemplate,
@@ -47,7 +83,24 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     extraRightArmSet: typeof r.extraRightArmSet === 'boolean' ? r.extraRightArmSet : true,
     // The old "theme" field was always "bloom" and never a choice, so it is ignored.
     colorTheme: r.colorTheme === 'bloom' ? 'bloom' : 'deep',
+    gym: cleanGym(r.gym),
+    restCompoundSec: restOrNull(r.restCompoundSec),
+    restIsolationSec: restOrNull(r.restIsolationSec),
+    lighterWeeks: weeks(r.lighterWeeks),
+    lighterDeclinedWeeks: weeks(r.lighterDeclinedWeeks),
+    jointPainDate: typeof r.jointPainDate === 'string' && isValidISO(r.jointPainDate) ? r.jointPainDate : null,
+    lastBackupAt: typeof r.lastBackupAt === 'number' ? r.lastBackupAt : null,
   };
+}
+
+/** "2, 4, 6, 12.5" or "2 4 6" to a sorted list of weights. Commas and spaces separate; a dot marks halves. */
+export function parseKgList(text: string): number[] {
+  const nums = text
+    .split(/[\s,;]+/)
+    .map((t) => Number.parseFloat(t))
+    .filter((n) => Number.isFinite(n) && n > 0 && n <= 500)
+    .map((n) => Math.round(n * 100) / 100);
+  return [...new Set(nums)].sort((a, b) => a - b);
 }
 
 // One shared copy so every screen sees changes at once.
@@ -57,21 +110,26 @@ const listeners = new Set<(s: AppSettings) => void>();
 export async function loadSettings(): Promise<AppSettings> {
   let stored: unknown;
   try {
-    stored = await kvGet(KEY);
+    stored = await kvGet(SETTINGS_KEY);
   } catch {
     stored = undefined; // Private mode or storage blocked: run with defaults.
   }
   current = cleanSettings(program, stored);
   if (stored === undefined) void saveQuietly(current);
+  for (const l of listeners) l(current);
   return current;
 }
 
 async function saveQuietly(s: AppSettings) {
   try {
-    await kvSet(KEY, s);
+    await kvSet(SETTINGS_KEY, s);
   } catch {
     // Storage unavailable; changes last until the app is closed.
   }
+}
+
+export function getSettings(): AppSettings | null {
+  return current;
 }
 
 export function updateSettings(change: (s: AppSettings) => AppSettings) {
