@@ -30,6 +30,10 @@ export interface AppSettings extends PlanSettings {
   videoLinks: Record<string, string>;
   /** Day the sweat check was last turned down (it then waits a week). */
   sweatSkippedOn: string | null;
+  /** Calories added (or taken away) by the 2-week body weight checks. */
+  kcalExtra: number;
+  /** Weeks whose 2-week check Ivan has answered. */
+  kcalChecks: number[];
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -50,6 +54,8 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     lastBackupAt: null,
     videoLinks: {},
     sweatSkippedOn: null,
+    kcalExtra: 0,
+    kcalChecks: [],
   };
 }
 
@@ -98,6 +104,8 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     lastBackupAt: typeof r.lastBackupAt === 'number' ? r.lastBackupAt : null,
     videoLinks: cleanVideoLinks(r.videoLinks),
     sweatSkippedOn: typeof r.sweatSkippedOn === 'string' && isValidISO(r.sweatSkippedOn) ? r.sweatSkippedOn : null,
+    kcalExtra: typeof r.kcalExtra === 'number' && Number.isFinite(r.kcalExtra) && r.kcalExtra >= -1000 && r.kcalExtra <= 2000 ? r.kcalExtra : 0,
+    kcalChecks: weeks(r.kcalChecks),
   };
 }
 

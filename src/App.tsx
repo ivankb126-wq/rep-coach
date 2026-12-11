@@ -1,5 +1,4 @@
 import { TabBar, ToastHost } from './components/ui';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { PlanPage } from './pages/PlanPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
@@ -11,6 +10,8 @@ import { ExercisesPage, GuidePage, LibraryPage } from './pages/ExercisesPage';
 import { useSessions } from './lib/sessions';
 import { useRuns } from './lib/runs';
 import { RunPage } from './pages/RunPage';
+import { useDays, useMeasurements } from './lib/log';
+import { LogPage, ProgressPage } from './pages/ProgressPage';
 import { useSettings } from './lib/settings';
 
 export function App() {
@@ -18,9 +19,11 @@ export function App() {
   const settings = useSettings();
   const sessions = useSessions();
   const runs = useRuns();
+  const days = useDays();
+  const measurements = useMeasurements();
   const [blocked, setBlocked] = useState(isStorageBlocked());
   useEffect(() => onStorageBlocked(setBlocked), []);
-  if (!settings || !sessions || !runs) {
+  if (!settings || !sessions || !runs || !days || !measurements) {
     return (
       <div class="app">
         {blocked && (
@@ -37,21 +40,17 @@ export function App() {
   }
   return (
     <div class="app" data-theme={settings.colorTheme}>
-      {route === 'today' && <TodayPage settings={settings} sessions={sessions} runs={runs} />}
+      {route === 'today' && <TodayPage settings={settings} sessions={sessions} runs={runs} days={days} measurements={measurements} />}
       {route === 'plan' && <PlanPage settings={settings} sessions={sessions} runs={runs} />}
       {route === 'settings' && <SettingsPage settings={settings} sessions={sessions} />}
       {route === 'workout' && <WorkoutPage settings={settings} />}
       {route === 'run' && <RunPage settings={settings} sessions={sessions} runs={runs} param={param} />}
-      {route === 'progress' && (
-        <PlaceholderPage
-          title="Progress"
-          text="Body weight, your main lifts since week 1, right arm vs left arm and measurements will show here. Coming in milestone 5."
-        />
-      )}
+      {route === 'progress' && <ProgressPage settings={settings} sessions={sessions} runs={runs} days={days} measurements={measurements} />}
+      {route === 'log' && <LogPage settings={settings} days={days} param={param} />}
       {route === 'exercises' && <ExercisesPage settings={settings} />}
       {route === 'exercise' && <GuidePage id={param} settings={settings} />}
       {route === 'library' && <LibraryPage datasetId={param} />}
-      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
+      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' || route === 'log' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
       <ToastHost />
     </div>
   );

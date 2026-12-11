@@ -15,6 +15,8 @@ import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffe
 import { feelText, type RunSession } from '../lib/run';
 import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
+import { measurementDue, pendingCheck, type DayLogs, type Measurement } from '../lib/body';
+import { CheckCard, DailyLog, LogSummary } from '../components/DailyLog';
 import type { WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
 import type { WorkoutSession } from '../lib/workout';
@@ -35,7 +37,19 @@ function timeOf(ms: number): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function TodayPage({ settings, sessions, runs }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[] }) {
+export function TodayPage({
+  settings,
+  sessions,
+  runs,
+  days,
+  measurements,
+}: {
+  settings: AppSettings;
+  sessions: WorkoutSession[];
+  runs: RunSession[];
+  days: DayLogs;
+  measurements: Measurement[];
+}) {
   const today = useToday();
   const end = programEnd(p, settings);
   const status = today < settings.startDate ? 'before' : today > end ? 'after' : 'during';
@@ -61,6 +75,10 @@ export function TodayPage({ settings, sessions, runs }: { settings: AppSettings;
   const drinkMore = gymToday.length > 0 && drinkMoreAdvice(sessions);
   const offer = status === 'during' ? lighterOffer(p, settings, sessions, today) : null;
   const showBackup = backupDue(settings, sessions, Date.now());
+  const check = status === 'during' ? pendingCheck(p, settings, days, today, settings.kcalChecks) : null;
+  const measureDue = status === 'during' && measurementDue(measurements, today);
+  const canLog = inProgram(selected) && selected <= today;
+  const restDay = list.length === 0;
 
   let action: { label: string; run: () => void } | null = null;
   if (active) {
@@ -130,6 +148,8 @@ export function TodayPage({ settings, sessions, runs }: { settings: AppSettings;
               Back to today
             </button>
           )}
+
+          {check && <CheckCard check={check} settings={settings} />}
 
           {offer && (
             <div class="cue-card offer-card">
@@ -225,7 +245,17 @@ export function TodayPage({ settings, sessions, runs }: { settings: AppSettings;
             </div>
           )}
 
+          {canLog && !restDay && <LogSummary date={selected} days={days} settings={settings} isToday={isToday} />}
+
           <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} />
+
+          {canLog && restDay && <DailyLog date={selected} days={days} settings={settings} isToday={isToday} />}
+
+          {measureDue && isToday && (
+            <div class="soft-card">
+              <b>Measurements and photos are due.</b> Waist, chest and both upper arms, every 4 weeks. <a href={href('progress')}>Add them in Progress</a>
+            </div>
+          )}
 
           {showBackup && (
             <div class="card offer-card">

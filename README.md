@@ -28,7 +28,7 @@ Every push to `main` runs the checks and publishes the site to GitHub Pages (`.g
 2. Workout flow (done): set screen, logging, rest timer, progression, right-arm rules, warm-up, lighter weeks, gym equipment, backup.
 3. Exercise library (done): photos, written guides for the 19 exercises (data/guides), swaps for busy machines, search across free-exercise-db, your own video links.
 4. Runs and water (done): guided run timer with colour changes and beeps, run log with how it felt, bike swap, water nudges on rest, monthly sweat check.
-5. Progress and food.
+5. Progress and food (done): daily log with morning weigh-in, the 4-meal checklist, extra food, creatine and sleep; weekly weight averages with the 2-week calorie check; Progress screen with lifts, right vs left arm, sessions, measurements and photos.
 6. Polish and install (offline mode, help page).
 7. Extras.
 
