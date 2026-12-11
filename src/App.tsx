@@ -9,15 +9,18 @@ import { isStorageBlocked, onStorageBlocked } from './lib/db';
 import { usePlace } from './lib/route';
 import { ExercisesPage, GuidePage, LibraryPage } from './pages/ExercisesPage';
 import { useSessions } from './lib/sessions';
+import { useRuns } from './lib/runs';
+import { RunPage } from './pages/RunPage';
 import { useSettings } from './lib/settings';
 
 export function App() {
   const { route, param } = usePlace();
   const settings = useSettings();
   const sessions = useSessions();
+  const runs = useRuns();
   const [blocked, setBlocked] = useState(isStorageBlocked());
   useEffect(() => onStorageBlocked(setBlocked), []);
-  if (!settings || !sessions) {
+  if (!settings || !sessions || !runs) {
     return (
       <div class="app">
         {blocked && (
@@ -34,10 +37,11 @@ export function App() {
   }
   return (
     <div class="app" data-theme={settings.colorTheme}>
-      {route === 'today' && <TodayPage settings={settings} sessions={sessions} />}
-      {route === 'plan' && <PlanPage settings={settings} sessions={sessions} />}
+      {route === 'today' && <TodayPage settings={settings} sessions={sessions} runs={runs} />}
+      {route === 'plan' && <PlanPage settings={settings} sessions={sessions} runs={runs} />}
       {route === 'settings' && <SettingsPage settings={settings} sessions={sessions} />}
       {route === 'workout' && <WorkoutPage settings={settings} />}
+      {route === 'run' && <RunPage settings={settings} sessions={sessions} runs={runs} param={param} />}
       {route === 'progress' && (
         <PlaceholderPage
           title="Progress"
@@ -47,7 +51,7 @@ export function App() {
       {route === 'exercises' && <ExercisesPage settings={settings} />}
       {route === 'exercise' && <GuidePage id={param} settings={settings} />}
       {route === 'library' && <LibraryPage datasetId={param} />}
-      {route !== 'workout' && <TabBar route={route === 'settings' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
+      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
       <ToastHost />
     </div>
   );

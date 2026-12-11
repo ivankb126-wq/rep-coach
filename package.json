@@ -1,7 +1,7 @@
 {
   "name": "rep-coach",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Personal gym and running coach (PWA) for the 12-Week Muscle Gain Program.",
   "engines": {

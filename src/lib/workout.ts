@@ -71,6 +71,10 @@ export interface WorkoutSession {
   current: number;
   rest?: RestTimer & { exercise: number };
   exercises: SessionExercise[];
+  /** Water logged with the +250 ml button. */
+  waterMl?: number;
+  /** Optional monthly sweat check: weight before and after (spec 5). */
+  sweat?: { beforeKg: number; afterKg?: number };
 }
 
 export interface StartOptions {

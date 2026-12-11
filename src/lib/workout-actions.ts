@@ -7,6 +7,7 @@ import { activeSession, getSessions, newId, saveSession, deleteSession } from '.
 import type { AppSettings } from './settings';
 import type { ISODate } from './dates';
 import type { WorkoutKey } from './types';
+import { SIP_ML } from './water';
 import { currentStep, historyFor, isExerciseDone, newSession, nextOpenExercise, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
 import { exerciseById, swapHistoryKey } from './workout';
 
@@ -156,6 +157,28 @@ export function finishWorkout(s: WorkoutSession, jointPain: boolean) {
   next.finishedAt = Date.now();
   next.jointPain = jointPain;
   delete next.rest;
+  saveSession(next);
+}
+
+/** "+250 ml" on the rest screen. */
+export function addWater(s: WorkoutSession) {
+  const next = copy(s);
+  next.waterMl = (s.waterMl ?? 0) + SIP_ML;
+  saveSession(next);
+}
+
+/** Sweat check: weight before training (null removes the check). */
+export function setSweatBefore(s: WorkoutSession, kg: number | null) {
+  const next = copy(s);
+  if (kg === null) delete next.sweat;
+  else next.sweat = { beforeKg: kg };
+  saveSession(next);
+}
+
+export function setSweatAfter(s: WorkoutSession, kg: number) {
+  if (!s.sweat) return;
+  const next = copy(s);
+  next.sweat = { beforeKg: s.sweat.beforeKg, afterKg: kg };
   saveSession(next);
 }
 

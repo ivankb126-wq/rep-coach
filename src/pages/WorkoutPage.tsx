@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GuideView } from '../components/GuideView';
-import { IconBack, IconCheck, IconClose } from '../components/icons';
+import { IconBack, IconCheck, IconClose, IconDrop } from '../components/icons';
 import { ExercisePhotos } from '../components/ExercisePhotos';
 import { RIGHT_ARM_SAFETY } from '../components/ExerciseRow';
 import { Sheet, toast } from '../components/ui';
@@ -19,10 +19,13 @@ import { shownExercise, swapsFor, type Shown } from '../lib/guides';
 import { program as p } from '../lib/program';
 import { guideWeek, LibraryView } from './ExercisesPage';
 import { href } from '../lib/route';
-import { activeSession, useSessions } from '../lib/sessions';
+import { activeSession, getSessions, useSessions } from '../lib/sessions';
 import { getSettings, updateSettings, type AppSettings } from '../lib/settings';
 import {
   addRestTime,
+  addWater,
+  setSweatAfter,
+  setSweatBefore,
   canSwap,
   contextFor,
   discardWorkout,
@@ -52,6 +55,7 @@ import {
   type SessionExercise,
   type WorkoutSession,
 } from '../lib/workout';
+import { isFirstRestOfExercise, sweatCheckDue, sweatResult, SIP_ML } from '../lib/water';
 
 const EQUIPMENT: Record<LoadKind, string> = {
   barbell: 'Barbell',
@@ -234,6 +238,8 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
             );
           })}
         </div>
+
+        {totalSteps(s).done === 0 && <SweatBefore s={s} settings={settings} />}
 
         <StepPanel key={stepKey} s={s} se={se} step={step} sug={sug} />
 
@@ -489,6 +495,18 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
       </div>
 
       <div class="w-body" style="padding-top:12px">
+        {isFirstRestOfExercise(p, worked) && (
+          <div class="water-chip">
+            <IconDrop />
+            <div class="water-chip-text">
+              <b>A few sips of water now</b>
+              <span>{s.waterMl ?? 0} ml this session</span>
+            </div>
+            <button type="button" class="btn-water" onClick={() => addWater(s)} aria-label={`Add ${SIP_ML} ml of water`}>
+              +{SIP_ML} ml
+            </button>
+          </div>
+        )}
         <div class="card">
           <div class="small muted">Up next</div>
           <div class="up-next">{nextTitle}</div>
@@ -545,8 +563,15 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
             <span>
               <b>{s.exercises.filter((e) => e.sets.some((x) => x.kind === 'work')).length}</b>exercises
             </span>
+            {(s.waterMl ?? 0) > 0 && (
+              <span>
+                <b>{s.waterMl}</b>ml water
+              </span>
+            )}
           </div>
         </div>
+
+        {s.sweat && <SweatAfter s={s} />}
 
         <h2 class="section">Next time</h2>
         <div class="ex-list">
@@ -589,6 +614,125 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
             Finish workout
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Sweat check (spec 5) ----------------
+
+function parseBodyKg(text: string): number | null {
+  const n = Number.parseFloat(text.replace(',', '.'));
+  return Number.isFinite(n) && n >= 30 && n <= 250 ? Math.round(n * 10) / 10 : null;
+}
+
+function SweatBefore({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const kg = parseBodyKg(text);
+  if (s.sweat) {
+    return (
+      <div class="water-card">
+        <IconDrop />
+        <div>
+          <b>Sweat check:</b> {formatKg(s.sweat.beforeKg)} kg before. Weigh again at the end, in the same clothes.{' '}
+          <button type="button" class="link-btn" style="padding:0;min-height:0;display:inline" onClick={() => setSweatBefore(s, null)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!sweatCheckDue(getSessions(), s.date, settings.sweatSkippedOn)) return null;
+  return (
+    <div class="water-card sweat-card">
+      <IconDrop />
+      <div class="sweat-body">
+        <div>
+          <b>Monthly sweat check (optional).</b> Weigh yourself now and again after the workout, in the same clothes. Each kg you lose is about 1 litre of
+          sweat.
+        </div>
+        {open ? (
+          <div class="sweat-row">
+            <input
+              class="sweat-input"
+              inputMode="decimal"
+              aria-label="Your weight now, kg"
+              placeholder="Weight, kg"
+              value={text}
+              onInput={(e) => setText((e.target as HTMLInputElement).value)}
+            />
+            <button type="button" class="btn-water" disabled={kg === null} onClick={() => kg !== null && setSweatBefore(s, kg)}>
+              Save
+            </button>
+          </div>
+        ) : (
+          <div class="tag-row">
+            <button type="button" class="btn-water" onClick={() => setOpen(true)}>
+              Weigh now
+            </button>
+            <button type="button" class="btn-plain" onClick={() => updateSettings((x) => ({ ...x, sweatSkippedOn: s.date }))}>
+              Not today
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SweatAfter({ s }: { s: WorkoutSession }) {
+  const sweat = s.sweat!;
+  const [text, setText] = useState('');
+  const [skipped, setSkipped] = useState(false);
+  const kg = parseBodyKg(text);
+  if (sweat.afterKg === undefined) {
+    if (skipped) return null;
+    return (
+      <div class="water-card sweat-card">
+        <IconDrop />
+        <div class="sweat-body">
+          <div>
+            <b>Sweat check:</b> you were {formatKg(sweat.beforeKg)} kg before. Weigh yourself again now, in the same clothes and before you drink.
+          </div>
+          <div class="sweat-row">
+            <input
+              class="sweat-input"
+              inputMode="decimal"
+              aria-label="Your weight now, kg"
+              placeholder="Weight, kg"
+              value={text}
+              onInput={(e) => setText((e.target as HTMLInputElement).value)}
+            />
+            <button type="button" class="btn-water" disabled={kg === null} onClick={() => kg !== null && setSweatAfter(s, kg)}>
+              Save
+            </button>
+            <button type="button" class="btn-plain" onClick={() => setSkipped(true)}>
+              Skip
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const r = sweatResult(sweat.beforeKg, sweat.afterKg, s.waterMl ?? 0);
+  return (
+    <div class="water-card">
+      <IconDrop />
+      <div>
+        {r.lossKg <= 0 ? (
+          <>
+            <b>Sweat check:</b> no weight lost, so you drank enough. Keep it up.
+          </>
+        ) : (
+          <>
+            <b>Sweat check:</b> you lost {formatKg(r.lossKg)} kg ({r.percent}% of body weight), about {r.sweatL.toString()} L of sweat
+            {(s.waterMl ?? 0) > 0 ? ` counting the ${s.waterMl} ml you drank` : ''}.{' '}
+            {r.drinkMore
+              ? 'That is more than 1%: drink a bit more during training, a few sips at every rest, and refill after.'
+              : 'That is fine. Keep drinking a few sips at rests.'}
+          </>
+        )}
       </div>
     </div>
   );

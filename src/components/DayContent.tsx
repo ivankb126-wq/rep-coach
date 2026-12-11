@@ -11,6 +11,8 @@ interface Props {
   settings: PlanSettings & { extraRightArmSet: boolean; lighterWeeks: number[] };
   date: ISODate;
   week: number;
+  /** Today, with the run still to do while the main button is for the gym: show a link to the run timer. */
+  runLink?: boolean;
 }
 
 export interface DayStats {
@@ -44,7 +46,7 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
   return { exercises, hardSets, minutes, ...(minutesMax !== minutes ? { minutesMax } : {}) };
 }
 
-export function DayContent({ p, settings, date, week }: Props) {
+export function DayContent({ p, settings, date, week, runLink }: Props) {
   const list = sessionsOn(settings, date);
   const gym = list.filter((k): k is WorkoutKey => k !== 'run');
   const hasRun = list.includes('run');
@@ -70,7 +72,7 @@ export function DayContent({ p, settings, date, week }: Props) {
       {gym.map((k) => (
         <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} lighter={settings.lighterWeeks.includes(week)} showTitle={multi} />
       ))}
-      {hasRun && <RunCard p={p} settings={settings} date={date} week={week} showSameDay={gym.length > 0} />}
+      {hasRun && <RunCard p={p} settings={settings} date={date} week={week} showSameDay={gym.length > 0} runLink={runLink === true} />}
     </>
   );
 }
@@ -96,7 +98,7 @@ function WorkoutList({ p, k, week, extraRightArm, lighter, showTitle }: { p: Pro
   );
 }
 
-function RunCard({ p, settings, date, week, showSameDay }: { p: Program; settings: PlanSettings; date: ISODate; week: number; showSameDay: boolean }) {
+function RunCard({ p, settings, date, week, showSameDay, runLink }: { p: Program; settings: PlanSettings; date: ISODate; week: number; showSameDay: boolean; runLink: boolean }) {
   const band = runForWeek(p, week);
   const { index, count } = runIndexInWeek(settings, date);
   const showAlt = band.alternative && count > 0 && index === count - 1;
@@ -115,6 +117,11 @@ function RunCard({ p, settings, date, week, showSameDay }: { p: Program; setting
       </div>
       <div class="soft-card">{p.runNotes.easy}</div>
       {showSameDay && <div class="cue-card">{p.runNotes.sameDay}</div>}
+      {runLink && (
+        <a class="btn-outline" style="align-self:flex-start" href="#/run">
+          Open the run timer
+        </a>
+      )}
       {showAlt && band.alternative && (
         <div class="card small sub">
           <b class="muted" style="display:block;margin-bottom:2px">Optional faster run</b>

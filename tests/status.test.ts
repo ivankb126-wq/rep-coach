@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { program as p } from '../src/lib/program';
 import { defaultSettings } from '../src/lib/settings';
 import { backupDue, dayStatus, lighterOffer } from '../src/lib/status';
+import { plannedRun } from '../src/lib/run';
 import { currentStep, newSession, type WorkoutSession } from '../src/lib/workout';
 
 const settings = { ...defaultSettings(p, '2026-12-05') }; // starts Mon 7 Dec
@@ -22,7 +23,14 @@ describe('day status', () => {
     expect(dayStatus(settings, sessions, '2026-12-07', '2026-12-10')).toBe('done');
     expect(dayStatus(settings, sessions, '2026-12-09', '2026-12-10')).toBe('missed');
     expect(dayStatus(settings, sessions, '2026-12-11', '2026-12-10')).toBeUndefined();
-    expect(dayStatus(settings, sessions, '2026-12-08', '2026-12-10')).toBeUndefined(); // run day
+    expect(dayStatus(settings, sessions, '2026-12-08', '2026-12-10')).toBe('missed'); // run day, no run
+  });
+
+  it('a finished run (or bike swap) completes a run day', () => {
+    const run = { ...plannedRun(p, 1, 'bike'), id: 'r1', date: '2026-12-08', week: 1, startedAt: 1, pausedMs: 0, finishedAt: 2, durationSec: 1800 };
+    expect(dayStatus(settings, [], '2026-12-08', '2026-12-10', [run])).toBe('done');
+    expect(dayStatus(settings, [], '2026-12-08', '2026-12-10', [{ ...run, finishedAt: undefined }])).toBe('missed');
+    expect(dayStatus(settings, [], '2026-12-08', '2026-12-08', [])).toBeUndefined();
   });
 });
 

@@ -24,6 +24,12 @@
   --water-bg: #11283a;
   --water-ink: #a9ddf7;
   --water-icon: #6cc7f2;
+  --on-water: #06121f;
+  --run-walk: #12365e;
+  --run-jog: #0c5a44;
+  --run-fast: #6b4a0e;
+  --run-bike: #164a5c;
+  --run-paused: #1b2740;
 
   --font-head: 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
@@ -825,7 +831,8 @@ textarea.kg-list {
 
 /* During a workout the main button sits low on the screen, so notices show at the top. */
 .app:has(.w-screen) .toast,
-.app:has(.rest-screen) .toast {
+.app:has(.rest-screen) .toast,
+.app:has(.run-screen) .toast {
   bottom: auto;
   top: calc(var(--safe-top) + 56px);
 }
@@ -1520,4 +1527,298 @@ textarea.kg-list {
 
 a.btn-outline {
   text-decoration: none;
+}
+
+/* ---------- Runs (spec 6) ---------- */
+.run-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font-size: 15px;
+}
+
+.run-choice.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.run-choice-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.run-choice-head .muted {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.run-log {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 14px;
+}
+
+.run-log-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.run-log-row:last-child {
+  border-bottom: 0;
+}
+
+.run-log-row > span:last-child {
+  white-space: nowrap;
+}
+
+/* Run timer: the whole screen takes the colour of the part you are in. */
+.run-screen {
+  min-height: 100dvh;
+  padding: calc(var(--safe-top) + 12px) 20px calc(20px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #ffffff;
+  background: var(--run-walk);
+  transition: background-color 0.4s;
+}
+
+.run-walk {
+  background: var(--run-walk);
+}
+
+.run-jog {
+  background: var(--run-jog);
+}
+
+.run-fast {
+  background: var(--run-fast);
+}
+
+.run-bike {
+  background: var(--run-bike);
+}
+
+.run-paused {
+  background: var(--run-paused);
+}
+
+.run-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.run-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.run-bar {
+  height: 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.run-bar > div {
+  height: 6px;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.run-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 0;
+}
+
+.run-word {
+  font-family: var(--font-head);
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  line-height: 1;
+}
+
+.run-label {
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.run-clock {
+  font-family: var(--font-head);
+  font-size: 104px;
+  font-weight: 700;
+  letter-spacing: -2px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-sub {
+  font-size: 17px;
+  font-weight: 600;
+  max-width: 320px;
+}
+
+.run-next {
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 15px;
+}
+
+.run-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-btn {
+  min-height: 54px;
+  border-radius: 16px;
+  border: 0;
+  background: #ffffff;
+  color: #06121f;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 18px;
+  padding: 0 16px;
+}
+
+.run-btn.big {
+  min-height: 64px;
+  font-size: 22px;
+}
+
+.run-btn.ghost {
+  background: rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+}
+
+.run-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.run-confirm-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.run-link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  opacity: 0.8;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+/* ---------- Water (spec 5) ---------- */
+.water-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--radius);
+  background: var(--water-bg);
+  color: var(--water-ink);
+}
+
+.water-chip > svg {
+  color: var(--water-icon);
+  flex-shrink: 0;
+}
+
+.water-chip-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.water-chip-text b {
+  font-size: 14px;
+}
+
+.btn-water {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--water-icon);
+  color: var(--on-water);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.btn-water:disabled {
+  opacity: 0.45;
+}
+
+.sweat-card {
+  align-items: flex-start;
+}
+
+.sweat-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sweat-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sweat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
 }

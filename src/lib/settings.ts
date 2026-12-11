@@ -28,6 +28,8 @@ export interface AppSettings extends PlanSettings {
   lastBackupAt: number | null;
   /** YouTube videos Ivan picked, by plan exercise id (spec 4: replaces the search link). */
   videoLinks: Record<string, string>;
+  /** Day the sweat check was last turned down (it then waits a week). */
+  sweatSkippedOn: string | null;
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -47,6 +49,7 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     jointPainDate: null,
     lastBackupAt: null,
     videoLinks: {},
+    sweatSkippedOn: null,
   };
 }
 
@@ -94,6 +97,7 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     jointPainDate: typeof r.jointPainDate === 'string' && isValidISO(r.jointPainDate) ? r.jointPainDate : null,
     lastBackupAt: typeof r.lastBackupAt === 'number' ? r.lastBackupAt : null,
     videoLinks: cleanVideoLinks(r.videoLinks),
+    sweatSkippedOn: typeof r.sweatSkippedOn === 'string' && isValidISO(r.sweatSkippedOn) ? r.sweatSkippedOn : null,
   };
 }
 

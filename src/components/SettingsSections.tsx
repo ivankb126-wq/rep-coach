@@ -143,7 +143,7 @@ export function LighterWeeksSection({ settings }: { settings: AppSettings }) {
 }
 
 export function BackupSection({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
-  const [pending, setPending] = useState<{ text: string; count: number } | null>(null);
+  const [pending, setPending] = useState<{ text: string; count: number; runs: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const finished = sessions.filter((s) => s.finishedAt !== undefined).length;
   const last = settings.lastBackupAt ? new Date(settings.lastBackupAt) : null;
@@ -186,7 +186,7 @@ export function BackupSection({ settings, sessions }: { settings: AppSettings; s
                 const text = await file.text();
                 const parsed = parseBackup(text);
                 setError(null);
-                setPending({ text, count: parsed.sessions.length });
+                setPending({ text, count: parsed.sessions.length, runs: parsed.runs.length });
               } catch (err) {
                 setError(err instanceof Error ? err.message : 'That file could not be read.');
               }
@@ -197,7 +197,7 @@ export function BackupSection({ settings, sessions }: { settings: AppSettings; s
         {pending && (
           <div class="cue-card" style="display:flex;flex-direction:column;gap:8px">
             <span>
-              This backup has {pending.count} workout{pending.count === 1 ? '' : 's'}. Importing <b>replaces everything</b> on this phone with it.
+              This backup has {pending.count} workout{pending.count === 1 ? '' : 's'} and {pending.runs} run{pending.runs === 1 ? '' : 's'}. Importing <b>replaces everything</b> on this phone with it.
             </span>
             <span class="tag-row">
               <button
@@ -206,7 +206,7 @@ export function BackupSection({ settings, sessions }: { settings: AppSettings; s
                 onClick={async () => {
                   try {
                     const r = await importBackup(pending.text);
-                    toast(`Backup imported: ${r.sessions} workout${r.sessions === 1 ? '' : 's'}.`);
+                    toast(`Backup imported: ${r.sessions} workout${r.sessions === 1 ? '' : 's'}, ${r.runs} run${r.runs === 1 ? '' : 's'}.`);
                   } catch (err) {
                     setError(err instanceof Error ? err.message : 'Import failed. Nothing was changed.');
                   }

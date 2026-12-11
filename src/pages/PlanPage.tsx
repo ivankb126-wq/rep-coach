@@ -20,9 +20,10 @@ import { updateSettings, type AppSettings } from '../lib/settings';
 import type { Phase, SessionKey } from '../lib/types';
 import { useToday } from './TodayPage';
 import { dayStatus } from '../lib/status';
+import type { RunSession } from '../lib/run';
 import type { WorkoutSession } from '../lib/workout';
 
-export function PlanPage({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
+export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[] }) {
   const today = useToday();
   const currentWeek = weekNumber(settings, today);
   const end = programEnd(p, settings);
@@ -67,7 +68,7 @@ export function PlanPage({ settings, sessions }: { settings: AppSettings; sessio
                   </span>
                   <span class="muted">{formatRange(dates[0] ?? '', dates[6] ?? '')}</span>
                 </div>
-                <WeekStrip dates={dates} settings={settings} today={today} selected="" inProgram={inProgram} onSelect={setOpenDate} statusOf={(d) => dayStatus(settings, sessions, d, today)} />
+                <WeekStrip dates={dates} settings={settings} today={today} selected="" inProgram={inProgram} onSelect={setOpenDate} statusOf={(d) => dayStatus(settings, sessions, d, today, runs)} />
                 {warnings.length > 0 && (
                   <div class="warn-list">
                     {warnings.map((wn) => (

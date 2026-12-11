@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DayContent, dayStats } from '../components/DayContent';
-import { IconCheck, IconGear, IconPlay } from '../components/icons';
+import { IconCheck, IconDrop, IconGear, IconPlay } from '../components/icons';
 import { toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { exportBackup } from '../lib/backup';
@@ -11,7 +11,10 @@ import { href } from '../lib/route';
 import { programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
 import { activeSession, getSessions } from '../lib/sessions';
 import { updateSettings, type AppSettings } from '../lib/settings';
-import { backupDue, dayStatus, finishedOn, isWorkoutDone, lighterOffer } from '../lib/status';
+import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer } from '../lib/status';
+import { feelText, type RunSession } from '../lib/run';
+import { activeRun, finishedRunsOn } from '../lib/runs';
+import { drinkMoreAdvice } from '../lib/water';
 import type { WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
 import type { WorkoutSession } from '../lib/workout';
@@ -32,7 +35,7 @@ function timeOf(ms: number): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function TodayPage({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
+export function TodayPage({ settings, sessions, runs }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[] }) {
   const today = useToday();
   const end = programEnd(p, settings);
   const status = today < settings.startDate ? 'before' : today > end ? 'after' : 'during';
@@ -52,12 +55,18 @@ export function TodayPage({ settings, sessions }: { settings: AppSettings; sessi
   const nextGym = gymToday.find((k) => !isWorkoutDone(sessions, selected, k));
   const doneHere = finishedOn(sessions, selected);
   const hasRun = list.includes('run');
+  const runDone = isRunDone(runs, selected);
+  const runsHere = finishedRunsOn(runs, selected);
+  const running = activeRun(runs);
+  const drinkMore = gymToday.length > 0 && drinkMoreAdvice(sessions);
   const offer = status === 'during' ? lighterOffer(p, settings, sessions, today) : null;
   const showBackup = backupDue(settings, sessions, Date.now());
 
   let action: { label: string; run: () => void } | null = null;
   if (active) {
     action = { label: 'Continue workout', run: goToWorkout };
+  } else if (running) {
+    action = { label: running.choice === 'bike' ? 'Continue bike' : 'Continue run', run: () => (location.hash = '#/run') };
   } else if (isToday && status === 'during' && nextGym) {
     action = {
       label: 'Start workout',
@@ -65,9 +74,10 @@ export function TodayPage({ settings, sessions }: { settings: AppSettings; sessi
         if (!startWorkout(nextGym, today, weekNumber(settings, today), settings)) toast('Another workout is still open.');
       },
     };
-  } else if (isToday && status === 'during' && hasRun) {
-    action = { label: 'Start run', run: () => toast('The run timer comes in milestone 4.') };
+  } else if (isToday && status === 'during' && hasRun && !runDone) {
+    action = { label: 'Start run', run: () => (location.hash = '#/run') };
   }
+  const runLink = isToday && status === 'during' && hasRun && !runDone && !running && action?.label === 'Start workout';
 
   return (
     <div class={`screen${action ? ' has-action' : ''}`}>
@@ -112,7 +122,7 @@ export function TodayPage({ settings, sessions }: { settings: AppSettings; sessi
             selected={selected}
             inProgram={inProgram}
             onSelect={setSelected}
-            statusOf={(d) => dayStatus(settings, sessions, d, today)}
+            statusOf={(d) => dayStatus(settings, sessions, d, today, runs)}
           />
 
           {!isToday && status === 'during' && (
@@ -194,7 +204,28 @@ export function TodayPage({ settings, sessions }: { settings: AppSettings; sessi
             </div>
           </div>
 
-          <DayContent p={p} settings={settings} date={selected} week={week} />
+          {runsHere.map((r) => (
+            <div class="card" style="display:flex;gap:10px;align-items:center">
+              <span style="color:var(--accent);display:flex">
+                <IconCheck size={22} />
+              </span>
+              <span class="small">
+                <b>{r.choice === 'bike' ? 'Bike done' : 'Run done'}</b> at {timeOf(r.finishedAt as number)}, {Math.max(1, Math.round((r.durationSec ?? 0) / 60))} min
+                {r.feel ? `, ${feelText(r.feel)}` : ''}.
+              </span>
+            </div>
+          ))}
+
+          {drinkMore && (
+            <div class="water-card">
+              <IconDrop />
+              <div>
+                <b>Your sweat checks:</b> you often lose more than 1% of your body weight in a workout. Drink a bit more: a few sips at every rest.
+              </div>
+            </div>
+          )}
+
+          <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} />
 
           {showBackup && (
             <div class="card offer-card">

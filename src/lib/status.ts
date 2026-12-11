@@ -4,6 +4,7 @@ import { historyKey, loadKind } from './engine';
 import { allExercises } from './program';
 import { isGym, sessionsOn, weekDates, weekNumber } from './schedule';
 import type { AppSettings } from './settings';
+import type { RunSession } from './run';
 import type { Program, WorkoutKey } from './types';
 import { historyFor, stalledNow, type WorkoutSession } from './workout';
 
@@ -15,11 +16,18 @@ export function isWorkoutDone(sessions: WorkoutSession[], date: ISODate, k: Work
   return finishedOn(sessions, date).some((s) => s.workout === k);
 }
 
-/** Done when every gym workout planned that day is finished; missed when a past gym day was not. Runs come with milestone 4. */
-export function dayStatus(settings: AppSettings, sessions: WorkoutSession[], date: ISODate, today: ISODate): 'done' | 'missed' | undefined {
-  const gym = sessionsOn(settings, date).filter(isGym) as WorkoutKey[];
-  if (gym.length === 0) return undefined;
-  if (gym.every((k) => isWorkoutDone(sessions, date, k))) return 'done';
+export function isRunDone(runs: RunSession[], date: ISODate): boolean {
+  return runs.some((r) => r.finishedAt !== undefined && r.date === date);
+}
+
+/** Done when everything planned that day is finished (a bike swap counts as the run); missed when a past day was not. */
+export function dayStatus(settings: AppSettings, sessions: WorkoutSession[], date: ISODate, today: ISODate, runs: RunSession[] = []): 'done' | 'missed' | undefined {
+  const list = sessionsOn(settings, date);
+  if (list.length === 0) return undefined;
+  const gym = list.filter(isGym) as WorkoutKey[];
+  const gymDone = gym.every((k) => isWorkoutDone(sessions, date, k));
+  const runDone = !list.includes('run') || isRunDone(runs, date);
+  if (gymDone && runDone) return 'done';
   return date < today ? 'missed' : undefined;
 }
 
