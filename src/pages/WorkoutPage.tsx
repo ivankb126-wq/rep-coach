@@ -449,15 +449,16 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
       }`
     : 'Finish';
   const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextName.toLowerCase()}`) : 'Rest a little longer';
-  const offset = 628.3 * (1 - (total ? remaining / total : 0));
+  // Once rest is over the ring is full again, around "Time for set 3".
+  const offset = over ? 0 : 628.3 * (1 - (total ? remaining / total : 0));
 
   return (
-    <div class="w-screen rest-screen">
+    <div class={`w-screen rest-screen${over ? ' over' : ''}`}>
       <WorkoutHeader s={s} backLabel={workedName} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
       <div class="rest-top">
-        <div class="rest-word">REST</div>
+        <div class="rest-word">{over ? 'REST OVER' : 'REST'}</div>
         <div class="ring-wrap">
-          <svg width="240" height="240" viewBox="0 0 240 240" role="img" aria-label={`${formatClock(remaining)} rest left`}>
+          <svg width="240" height="240" viewBox="0 0 240 240" role="img" aria-label={over ? 'Rest is over' : `${formatClock(remaining)} rest left`}>
             <defs>
               <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" style={{ stopColor: 'var(--ring-a)' }} />
@@ -479,17 +480,27 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
             />
           </svg>
           <div class="ring-center">
-            <div class="clock">{formatClock(remaining)}</div>
-            <div class="small muted">of {formatClock(total)}</div>
+            {over ? (
+              <div class="rest-go" role="alert">
+                {goLabel}
+              </div>
+            ) : (
+              <>
+                <div class="clock">{formatClock(remaining)}</div>
+                <div class="small muted">of {formatClock(total)}</div>
+              </>
+            )}
           </div>
         </div>
         <div class="rest-btns">
           <button type="button" class="btn-plain" onClick={() => addRestTime(s, 30)}>
             +30 s
           </button>
-          <button type="button" class="btn-plain" onClick={() => endRest(s)}>
-            Skip rest
-          </button>
+          {!over && (
+            <button type="button" class="btn-plain" onClick={() => endRest(s)}>
+              Skip rest
+            </button>
+          )}
         </div>
         {workedEx.longRestOk && !over && worked.sets[worked.sets.length - 1]?.kind !== 'warmup' && <div class="small sub center">Still out of breath? Take up to 3 min.</div>}
       </div>
@@ -598,7 +609,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
           <div class="small" style="font-weight:600;margin-bottom:6px">
             Any joint pain today?
           </div>
-          <div class="rir-chips" style="grid-template-columns:1fr 1fr">
+          <div class="rir-chips choice" style="grid-template-columns:1fr 1fr">
             <button type="button" class={`rir-chip${pain === false ? ' on' : ''}`} onClick={() => setPain(false)}>
               No
             </button>
@@ -936,7 +947,7 @@ function EditSetSheet({ s, se, index, settings, onClose }: { s: WorkoutSession; 
       )}
       <button
         type="button"
-        class="btn-grad"
+        class="btn-save"
         onClick={() => {
           editSet(s, s.current, index, { weightKg: weight, reps, ...(rir !== undefined ? { rir } : {}) });
           onClose();

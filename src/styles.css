@@ -1308,7 +1308,8 @@ textarea.kg-list {
 .link-btn.inline {
   display: inline;
   min-height: 0;
-  padding: 0;
+  /* Inline padding gives a full-size tap area without moving the text. */
+  padding: 13px 0;
   font-size: inherit;
 }
 
@@ -1430,7 +1431,7 @@ textarea.kg-list {
 
 .chip {
   flex-shrink: 0;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -2190,4 +2191,113 @@ a.log-summary {
   display: block;
   color: var(--ink);
   text-decoration: none;
+}
+
+/* ---------- Polish (milestone 6) ---------- */
+/* Answers other than reps in reserve: no gradient (spec 10 keeps it for the RIR chip). */
+.rir-chips.choice .rir-chip.on {
+  background: var(--soft-bg);
+  color: var(--soft-ink);
+  border-color: var(--soft-ink);
+}
+
+.btn-save {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-grad);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.btn-save:disabled {
+  opacity: 0.45;
+}
+
+.rest-go {
+  max-width: 172px;
+  font-family: var(--font-head);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.rest-screen.over {
+  background: var(--soft-bg);
+}
+
+.rest-screen.over .w-action {
+  background: linear-gradient(to bottom, transparent, var(--soft-bg) 30%);
+}
+
+.help-topic {
+  padding: 0;
+}
+
+.help-topic summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.help-topic summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-topic summary svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.help-topic[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.help-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 14px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
+.help-body p,
+.help-body ul,
+.help-body ol {
+  margin: 0;
+}
+
+.help-body ul,
+.help-body ol {
+  padding-left: 20px;
+}
+
+.help-body li + li {
+  margin-top: 6px;
+}
+
+.help-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.ok-text {
+  color: var(--accent);
 }

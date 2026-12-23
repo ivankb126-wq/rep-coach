@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { DATASET_PAGE, imageUrl } from '../lib/dataset';
 import { IconClose, IconImage } from './icons';
 
@@ -12,6 +12,12 @@ const LABELS = ['Start position', 'End position'];
 export function ExercisePhotos({ datasetId, name, onOpen }: { datasetId: string; name: string; onOpen?: () => void }) {
   const [failedId, setFailedId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
+  // Try again when the signal comes back.
+  useEffect(() => {
+    const retry = () => setFailedId(null);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
 
   if (failedId === datasetId) {
     return (

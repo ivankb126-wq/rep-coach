@@ -12,6 +12,9 @@ import { useRuns } from './lib/runs';
 import { RunPage } from './pages/RunPage';
 import { useDays, useMeasurements } from './lib/log';
 import { LogPage, ProgressPage } from './pages/ProgressPage';
+import { HelpPage } from './pages/HelpPage';
+import { program } from './lib/program';
+import { planPhotoUrls, savePlanPhotos } from './lib/pwa';
 import { useSettings } from './lib/settings';
 
 export function App() {
@@ -23,6 +26,11 @@ export function App() {
   const measurements = useMeasurements();
   const [blocked, setBlocked] = useState(isStorageBlocked());
   useEffect(() => onStorageBlocked(setBlocked), []);
+  // The gym may have bad signal: keep the plan's photos on the phone.
+  const gym = settings?.gym;
+  useEffect(() => {
+    if (gym) void savePlanPhotos(planPhotoUrls(program, gym));
+  }, [gym]);
   if (!settings || !sessions || !runs || !days || !measurements) {
     return (
       <div class="app">
@@ -46,11 +54,12 @@ export function App() {
       {route === 'workout' && <WorkoutPage settings={settings} />}
       {route === 'run' && <RunPage settings={settings} sessions={sessions} runs={runs} param={param} />}
       {route === 'progress' && <ProgressPage settings={settings} sessions={sessions} runs={runs} days={days} measurements={measurements} />}
+      {route === 'help' && <HelpPage settings={settings} param={param} hasData={sessions.length > 0 || runs.length > 0 || Object.keys(days).length > 0 || measurements.length > 0} />}
       {route === 'log' && <LogPage settings={settings} days={days} param={param} />}
       {route === 'exercises' && <ExercisesPage settings={settings} />}
       {route === 'exercise' && <GuidePage id={param} settings={settings} />}
       {route === 'library' && <LibraryPage datasetId={param} />}
-      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' || route === 'log' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
+      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' || route === 'log' || route === 'help' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
       <ToastHost />
     </div>
   );

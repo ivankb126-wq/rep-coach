@@ -17,6 +17,7 @@ import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
 import { measurementDue, pendingCheck, type DayLogs, type Measurement } from '../lib/body';
 import { CheckCard, DailyLog, LogSummary } from '../components/DailyLog';
+import { applyUpdate, isInstalled, isIPhone, useUpdateReady } from '../lib/pwa';
 import type { WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
 import type { WorkoutSession } from '../lib/workout';
@@ -51,6 +52,7 @@ export function TodayPage({
   measurements: Measurement[];
 }) {
   const today = useToday();
+  const updateReady = useUpdateReady();
   const end = programEnd(p, settings);
   const status = today < settings.startDate ? 'before' : today > end ? 'after' : 'during';
   const defaultSelected = status === 'before' ? settings.startDate : today;
@@ -108,6 +110,18 @@ export function TodayPage({
           </a>
         </div>
       </div>
+
+      {updateReady && !active && !running && (
+        <div class="soft-card offer-card">
+          <span>
+            <b>A new version is ready.</b> It takes a second, and your data stays.
+          </span>
+          <button type="button" class="btn-outline" style="align-self:flex-start" onClick={applyUpdate}>
+            Update
+          </button>
+        </div>
+      )}
+      <InstallHint />
 
       {status === 'after' ? (
         <AfterProgram end={end} />
@@ -288,6 +302,46 @@ export function TodayPage({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+const HINT_KEY = 'rep-coach-install-hint';
+
+/** In Safari on the iPhone only: how to put the app on the Home Screen. */
+function InstallHint() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === 'hidden';
+    } catch {
+      return true;
+    }
+  });
+  if (hidden || !isIPhone() || isInstalled()) return null;
+  return (
+    <div class="soft-card offer-card">
+      <span>
+        <b>Put Rep Coach on your Home Screen.</b> It then opens full screen and keeps your data safer.
+      </span>
+      <span class="tag-row">
+        <a class="btn-outline" href={href('help', 'install')}>
+          Show me how
+        </a>
+        <button
+          type="button"
+          class="btn-plain"
+          onClick={() => {
+            setHidden(true);
+            try {
+              localStorage.setItem(HINT_KEY, 'hidden');
+            } catch {
+              // Hidden until the page is opened again.
+            }
+          }}
+        >
+          Not now
+        </button>
+      </span>
     </div>
   );
 }

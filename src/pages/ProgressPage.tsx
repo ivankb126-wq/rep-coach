@@ -377,7 +377,7 @@ function MeasureSheet({ entry, today, onClose }: { entry: Measurement | null; to
         </label>
       </div>
 
-      <button type="button" class="btn-grad" disabled={!any || busy} onClick={save}>
+      <button type="button" class="btn-save" disabled={!any || busy} onClick={save}>
         Save
       </button>
       {entry && (

@@ -176,7 +176,7 @@ function RunTimer({ r }: { r: RunSession }) {
     if (wake === 'unsupported' || wake === 'failed') toast('This phone could not keep the screen on. Set Auto-Lock to a longer time while you run.');
   }, [wake]);
 
-  // Sound and buzz at every switch (only while the app is on screen).
+  // Sound at every switch (only while the app is on screen).
   useEffect(() => {
     if (lastKey.current === key) return;
     lastKey.current = key;
@@ -328,7 +328,7 @@ function RunDone({ r, runs }: { r: RunSession; runs: RunSession[] }) {
           <div class="small" style="font-weight:600;margin-bottom:6px">
             How did it feel?
           </div>
-          <div class="rir-chips" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="radiogroup" aria-label="How it felt">
+          <div class="rir-chips choice" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="radiogroup" aria-label="How it felt">
             {FEELS.map((f) => (
               <button type="button" role="radio" aria-checked={feel === f.v} class={`rir-chip${feel === f.v ? ' on' : ''}`} onClick={() => pick(f.v)}>
                 {f.label}

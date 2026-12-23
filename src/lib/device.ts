@@ -54,7 +54,8 @@ export function unlockAudio() {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     if (!ctx) ctx = new AC();
-    if (ctx.state === 'suspended') void ctx.resume();
+    // After a lock or a phone call iPhone says "interrupted", not "suspended".
+    if (ctx.state !== 'running') void ctx.resume();
   } catch {
     ctx = null;
   }
@@ -63,6 +64,7 @@ export function unlockAudio() {
 /** Three short beeps. Works while the app is on screen; iPhone cannot sound it while locked. */
 export function beep() {
   if (!ctx) return;
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   try {
     const t0 = ctx.currentTime + 0.02;
     [0, 0.25, 0.5].forEach((d, i) => {

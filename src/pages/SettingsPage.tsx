@@ -49,6 +49,10 @@ export function SettingsPage({ settings, sessions }: { settings: AppSettings; se
       </div>
       <h1 class="title">Settings</h1>
 
+      <a class="btn-plain" href={href('help')}>
+        Help: install, timers, offline use
+      </a>
+
       <h2 class="section">Program</h2>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="sub small">{p.name}</div>
