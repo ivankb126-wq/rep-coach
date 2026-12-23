@@ -34,6 +34,8 @@ export interface AppSettings extends PlanSettings {
   kcalExtra: number;
   /** Weeks whose 2-week check Ivan has answered. */
   kcalChecks: number[];
+  /** Calorie target last copied for Pantry Planner; null = never. */
+  pantryKcalSent: number | null;
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -56,6 +58,7 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     sweatSkippedOn: null,
     kcalExtra: 0,
     kcalChecks: [],
+    pantryKcalSent: null,
   };
 }
 
@@ -106,6 +109,7 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     sweatSkippedOn: typeof r.sweatSkippedOn === 'string' && isValidISO(r.sweatSkippedOn) ? r.sweatSkippedOn : null,
     kcalExtra: typeof r.kcalExtra === 'number' && Number.isFinite(r.kcalExtra) && r.kcalExtra >= -1000 && r.kcalExtra <= 2000 ? r.kcalExtra : 0,
     kcalChecks: weeks(r.kcalChecks),
+    pantryKcalSent: typeof r.pantryKcalSent === 'number' && Number.isFinite(r.pantryKcalSent) ? r.pantryKcalSent : null,
   };
 }
 

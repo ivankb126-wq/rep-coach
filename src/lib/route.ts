@@ -2,8 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 
 // Hash routes (#/plan) work on GitHub Pages without server rules and keep the iPhone back swipe sensible.
 // Routes with an id: #/exercise/<plan exercise id>, #/library/<dataset id>, #/run/<finished run id>, #/log/<date>, #/help/<topic>.
-export type Route = 'today' | 'plan' | 'progress' | 'exercises' | 'settings' | 'workout' | 'exercise' | 'library' | 'run' | 'log' | 'help';
-const ROUTES: readonly Route[] = ['today', 'plan', 'progress', 'exercises', 'settings', 'workout', 'exercise', 'library', 'run', 'log', 'help'];
+export type Route = 'today' | 'plan' | 'progress' | 'exercises' | 'settings' | 'workout' | 'exercise' | 'library' | 'run' | 'log' | 'help' | 'meals';
+const ROUTES: readonly Route[] = ['today', 'plan', 'progress', 'exercises', 'settings', 'workout', 'exercise', 'library', 'run', 'log', 'help', 'meals'];
 
 export interface Place {
   route: Route;

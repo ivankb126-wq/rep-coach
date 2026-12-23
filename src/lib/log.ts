@@ -8,7 +8,8 @@ import { kvGet, kvSet } from './db';
 export const DAYS_KEY = 'days';
 export const MEASUREMENTS_KEY = 'measurements';
 
-function store<T>(key: string, clean: (raw: unknown) => T) {
+/** One value in the kv store, kept in memory, with a hook that follows it. */
+export function store<T>(key: string, clean: (raw: unknown) => T) {
   let value: T | null = null;
   const listeners = new Set<(v: T) => void>();
   const emit = () => {

@@ -127,6 +127,15 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
         </p>
       </Topic>
 
+      <Topic title="Meals from Pantry Planner">
+        <p>
+          Pantry Planner can plan meals that reach your calories and protein. You copy your targets there once, and paste the week's meals here once a week.
+        </p>
+        <p>
+          <a href={href('meals')}>See how it works</a>
+        </p>
+      </Topic>
+
       <Topic title="Backup and a new phone" open={param === 'backup'}>
         <p>Everything you log is only on this phone. Once a week, go to Settings, tap Export backup and choose Save to Files.</p>
         <p>On a new phone: install the app, open Settings and tap Import backup. This replaces whatever is in the app there.</p>

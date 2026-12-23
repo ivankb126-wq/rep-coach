@@ -3,11 +3,13 @@ import { dayTotals, kcalChangeFor, kcalTarget, sevenDayAverage, type DayLog, typ
 import type { ISODate } from '../lib/dates';
 import { formatKg } from '../lib/engine';
 import { updateDay } from '../lib/log';
+import { isEaten, plannedEntryId, plannedFor, togglePlanned, type PlannedMeal } from '../lib/pantry';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
 import { newId } from '../lib/sessions';
 import { updateSettings, type AppSettings } from '../lib/settings';
-import { IconCheck, IconClose } from './icons';
+import { IconCheck, IconChevronRight, IconClose } from './icons';
+import { RecipePicker } from './PantryMeals';
 import { toast } from './ui';
 
 const n = p.nutrition;
@@ -63,8 +65,15 @@ export function FoodRings({ date, days, settings, size }: { date: ISODate; days:
 
 // ---------------- The full log for one day ----------------
 
-export function DailyLog({ date, days, settings, isToday }: { date: ISODate; days: DayLogs; settings: AppSettings; isToday: boolean }) {
+export function DailyLog({ date, days, planned, settings, isToday }: { date: ISODate; days: DayLogs; planned: PlannedMeal[]; settings: AppSettings; isToday: boolean }) {
   const log = days[date] ?? {};
+  const fromPantry = plannedFor(planned, date, log);
+  // A Pantry Planner meal takes the place of the program's meal at that time of day.
+  const template = n.meals.filter((m) => !fromPantry.some((x) => x.slot === m.id));
+  const order = (slot: string) => ['breakfast', 'lunch', 'snack', 'dinner', 'dessert'].indexOf(slot);
+  const rows = [...template.map((meal) => ({ slot: meal.id, meal, plan: null })), ...fromPantry.map((plan) => ({ slot: plan.slot as string, meal: null, plan }))].sort(
+    (a, b) => order(a.slot) - order(b.slot),
+  );
   return (
     <>
       <WeighIn date={date} days={days} isToday={isToday} />
@@ -74,7 +83,9 @@ export function DailyLog({ date, days, settings, isToday }: { date: ISODate; day
         <FoodRings date={date} days={days} settings={settings} />
       </div>
       <div class="meal-list">
-        {n.meals.map((m) => {
+        {rows.map(({ meal: m, plan }) => {
+          if (plan) return <PlannedRow date={date} meal={plan} on={isEaten(log, plan)} />;
+          if (!m) return null;
           const on = log.meals?.includes(m.id) ?? false;
           return (
             <button
@@ -107,7 +118,11 @@ export function DailyLog({ date, days, settings, isToday }: { date: ISODate; day
           );
         })}
       </div>
-      <Extras date={date} days={days} />
+      <Extras date={date} days={days} settings={settings} hide={fromPantry.map(plannedEntryId)} />
+      <a class="pantry-link" href={href('meals')}>
+        <span>{planned.some((m) => m.date >= date) ? 'Meals from Pantry Planner' : 'Plan your meals with Pantry Planner'}</span>
+        <IconChevronRight />
+      </a>
 
       <h2 class="section">Recovery</h2>
       <button
@@ -136,6 +151,27 @@ export function DailyLog({ date, days, settings, isToday }: { date: ISODate; day
       </button>
       <Sleep date={date} hours={log.sleepH} />
     </>
+  );
+}
+
+const SLOT_NAME: Record<PlannedMeal['slot'], string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner', dessert: 'Dessert' };
+
+function PlannedRow({ date, meal, on }: { date: ISODate; meal: PlannedMeal; on: boolean }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} class={`meal-row${on ? ' on' : ''}`} onClick={() => updateDay(date, (d) => togglePlanned(d, meal))}>
+      <span class="meal-check" aria-hidden="true">
+        {on && <IconCheck size={16} />}
+      </span>
+      <span class="meal-text">
+        <span class="meal-head">
+          <b>{SLOT_NAME[meal.slot]}</b>
+          <span class="muted">
+            {meal.kcal} kcal · {meal.proteinG} g
+          </span>
+        </span>
+        <span class="small muted">{meal.title}</span>
+      </span>
+    </button>
   );
 }
 
@@ -214,8 +250,10 @@ function WeighIn({ date, days, isToday }: { date: ISODate; days: DayLogs; isToda
   );
 }
 
-function Extras({ date, days }: { date: ISODate; days: DayLogs }) {
-  const extras = days[date]?.extras ?? [];
+function Extras({ date, days, settings, hide }: { date: ISODate; days: DayLogs; settings: AppSettings; hide: string[] }) {
+  // Ticked Pantry Planner meals already show in the meal list.
+  const extras = (days[date]?.extras ?? []).filter((e) => !hide.includes(e.id));
+  const [picking, setPicking] = useState(false);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [kcalText, setKcalText] = useState('');
@@ -246,7 +284,12 @@ function Extras({ date, days }: { date: ISODate; days: DayLogs }) {
                   type="button"
                   class="icon-btn"
                   aria-label={`Remove ${e.name}`}
-                  onClick={() => updateDay(date, (d) => ({ ...d, extras: (d.extras ?? []).filter((x) => x.id !== e.id) }))}
+                  onClick={() => updateDay(date, (d) => {
+                      const left = (d.extras ?? []).filter((x) => x.id !== e.id);
+                      const next: DayLog = { ...d, extras: left };
+                      if (left.length === 0) delete next.extras;
+                      return next;
+                    })}
                 >
                   <IconClose size={18} />
                 </button>
@@ -272,10 +315,16 @@ function Extras({ date, days }: { date: ISODate; days: DayLogs }) {
           </div>
         </div>
       ) : (
-        <button type="button" class="btn-plain" style="align-self:flex-start" onClick={() => setOpen(true)}>
-          Add other food
-        </button>
+        <div class="tag-row">
+          <button type="button" class="btn-plain" onClick={() => setPicking(true)}>
+            Add a recipe
+          </button>
+          <button type="button" class="btn-plain" onClick={() => setOpen(true)}>
+            Add other food
+          </button>
+        </div>
       )}
+      {picking && <RecipePicker date={date} days={days} settings={settings} onClose={() => setPicking(false)} />}
     </>
   );
 }
@@ -317,8 +366,9 @@ function Sleep({ date, hours }: { date: ISODate; hours: number | undefined }) {
 // ---------------- Small pieces for Today and Progress ----------------
 
 /** Compact card on Today: rings and weigh-in, with a link to the full log. */
-export function LogSummary({ date, days, settings, isToday }: { date: ISODate; days: DayLogs; settings: AppSettings; isToday: boolean }) {
+export function LogSummary({ date, days, planned, settings, isToday }: { date: ISODate; days: DayLogs; planned: PlannedMeal[]; settings: AppSettings; isToday: boolean }) {
   const log = days[date] ?? {};
+  const next = plannedFor(planned, date, log).find((m) => !isEaten(log, m));
   const bits = [
     log.weightKg !== undefined ? `${formatKg(log.weightKg)} kg` : isToday ? 'No weigh-in yet' : 'No weigh-in',
     log.creatine ? 'creatine taken' : 'no creatine yet',
@@ -331,6 +381,11 @@ export function LogSummary({ date, days, settings, isToday }: { date: ISODate; d
         <span style="color:var(--accent)">Open daily log</span>
       </div>
       <FoodRings date={date} days={days} settings={settings} size={56} />
+      {next && isToday && (
+        <div class="small sub" style="margin-top:6px">
+          <b>{SLOT_NAME[next.slot]}:</b> {next.title}
+        </div>
+      )}
       <div class="small muted" style="margin-top:6px">{bits.join(' · ')}</div>
     </a>
   );

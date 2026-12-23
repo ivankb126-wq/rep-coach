@@ -19,6 +19,7 @@ import { deleteMeasurement, photoToDataUrl, saveMeasurement } from '../lib/log';
 import { program as p } from '../lib/program';
 import { armRows, mainLifts, sessionCounts } from '../lib/progress';
 import { goBack, href } from '../lib/route';
+import type { PlannedMeal } from '../lib/pantry';
 import type { RunSession } from '../lib/run';
 import { programEnd, weekDates, weekNumber } from '../lib/schedule';
 import { newId } from '../lib/sessions';
@@ -399,7 +400,7 @@ function MeasureSheet({ entry, today, onClose }: { entry: Measurement | null; to
 
 // ---------------- Daily log page ----------------
 
-export function LogPage({ settings, days, param }: { settings: AppSettings; days: DayLogs; param: string }) {
+export function LogPage({ settings, days, planned, param }: { settings: AppSettings; days: DayLogs; planned: PlannedMeal[]; param: string }) {
   const today = useToday();
   const date = isValidISO(param) && param <= today ? param : today;
   return (
@@ -414,7 +415,7 @@ export function LogPage({ settings, days, param }: { settings: AppSettings; days
         </div>
       </div>
       <h1 class="title">Daily log</h1>
-      <DailyLog date={date} days={days} settings={settings} isToday={date === today} />
+      <DailyLog date={date} days={days} planned={planned} settings={settings} isToday={date === today} />
     </div>
   );
 }

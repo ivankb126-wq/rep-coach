@@ -1,7 +1,7 @@
 // Offline support (spec 1). The build fills in the version and the file list (see vite.config.ts).
 //   rep-coach-app-<version>: the app itself, saved in full before a new version takes over
 //   rep-coach-photos:        exercise photos, kept on the phone once seen (never copied into the repo)
-//   rep-coach-data:          the exercise library list
+//   rep-coach-data:          the exercise library list and Pantry Planner's recipe list
 // Other apps live on the same address (github.io), so only caches starting with "rep-coach-" are touched.
 const VERSION = '__SW_VERSION__';
 const FILES = self.__SW_FILES__;
@@ -9,6 +9,9 @@ const APP = `rep-coach-app-${VERSION}`;
 const PHOTOS = 'rep-coach-photos';
 const DATA = 'rep-coach-data';
 const DATASET = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
+
+// Pantry Planner publishes its recipes next to this app, on the same address.
+const RECIPES = new URL('../pantry-planner/meals.json', self.registration.scope).href;
 
 const at = (path) => new URL(path, self.registration.scope).href;
 
@@ -85,6 +88,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = req.url.split('#')[0];
   if (url.startsWith(`${DATASET}exercises/`)) event.respondWith(photo(url));
-  else if (url === `${DATASET}dist/exercises.json`) event.respondWith(library(url, event));
+  else if (url === `${DATASET}dist/exercises.json` || url === RECIPES) event.respondWith(library(url, event));
   else if (url.startsWith(self.registration.scope)) event.respondWith(appFile(req, req.mode === 'navigate' ? at('index.html') : url));
 });

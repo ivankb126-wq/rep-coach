@@ -24,11 +24,13 @@ describe('backup round trip', () => {
     const run = { id: 'r1', date: '2026-12-08', week: 1, choice: 'plan' as const, summary: 'x', steps: [{ kind: 'jog' as const, label: 'Jog', sec: 60 }], startedAt: 1, pausedMs: 0, finishedAt: 61_001, durationSec: 60, feel: 'ok' as const };
     const days = { '2026-12-09': { weightKg: 67.4, meals: ['breakfast'], creatine: true, sleepH: 7.5 } };
     const measurements = [{ id: 'm1', date: '2026-12-07', waistCm: 78, photos: ['data:image/jpeg;base64,AAAA'] }];
-    const text = JSON.stringify(buildBackup(settings, [s], new Date('2026-12-09T20:00:00Z'), [run, { id: 2 }] as never, days, measurements));
+    const planned = [{ date: '2026-12-09', slot: 'dinner' as const, id: 'sarma', title: 'Sarma', kcal: 900, proteinG: 45 }];
+    const text = JSON.stringify(buildBackup(settings, [s], new Date('2026-12-09T20:00:00Z'), [run, { id: 2 }] as never, days, measurements, planned));
     const back = parseBackup(text);
     expect(back.runs).toEqual([run]);
     expect(back.days).toEqual(days);
     expect(back.measurements).toEqual(measurements);
+    expect(back.planned).toEqual(planned);
     expect(back.settings).toEqual(cleanSettings(p, settings));
     expect(back.settings.gym.dumbbellsKg).toEqual([2, 4, 6, 8, 10, 12.5]);
     expect(back.settings.restCompoundSec).toBe(150);
@@ -37,6 +39,7 @@ describe('backup round trip', () => {
 
   it('reads backups made before runs existed', () => {
     expect(parseBackup('{"app":"rep-coach","version":1,"sessions":[]}').runs).toEqual([]);
+    expect(parseBackup('{"app":"rep-coach","version":1,"sessions":[]}').planned).toEqual([]);
   });
 
   it('refuses files that are not a Rep Coach backup', () => {

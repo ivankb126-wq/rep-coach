@@ -17,6 +17,7 @@ import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
 import { measurementDue, pendingCheck, type DayLogs, type Measurement } from '../lib/body';
 import { CheckCard, DailyLog, LogSummary } from '../components/DailyLog';
+import type { PlannedMeal } from '../lib/pantry';
 import { applyUpdate, isInstalled, isIPhone, useUpdateReady } from '../lib/pwa';
 import type { WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
@@ -44,12 +45,14 @@ export function TodayPage({
   runs,
   days,
   measurements,
+  planned,
 }: {
   settings: AppSettings;
   sessions: WorkoutSession[];
   runs: RunSession[];
   days: DayLogs;
   measurements: Measurement[];
+  planned: PlannedMeal[];
 }) {
   const today = useToday();
   const updateReady = useUpdateReady();
@@ -259,11 +262,11 @@ export function TodayPage({
             </div>
           )}
 
-          {canLog && !restDay && <LogSummary date={selected} days={days} settings={settings} isToday={isToday} />}
+          {canLog && !restDay && <LogSummary date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 
           <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} />
 
-          {canLog && restDay && <DailyLog date={selected} days={days} settings={settings} isToday={isToday} />}
+          {canLog && restDay && <DailyLog date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 
           {measureDue && isToday && (
             <div class="soft-card">

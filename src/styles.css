@@ -2301,3 +2301,55 @@ a.log-summary {
 .ok-text {
   color: var(--accent);
 }
+
+/* ---------- Pantry Planner link (milestone 7) ---------- */
+.pantry-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.meals-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.paste-box {
+  flex: none;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.recipe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+.recipe-row .muted {
+  flex-shrink: 0;
+}
