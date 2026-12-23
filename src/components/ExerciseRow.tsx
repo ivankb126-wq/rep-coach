@@ -94,7 +94,7 @@ export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter = false }: 
           </div>
           <p>
             Effort: {phase.rir.min === phase.rir.max ? `about ${phase.rir.min}` : `${phase.rir.min}-${phase.rir.max}`} reps in reserve.
-            {failureOk && ' Last set can go to failure.'}
+            {failureOk && !lighter && ' Last set can go to failure.'}
           </p>
           {ex.noFailure && <p class="warning-text">Never to failure: stop 1-2 reps short on this lift.</p>}
           {ex.longRestOk && <p>Still out of breath? Take up to 3 min.</p>}

@@ -12,6 +12,7 @@ import {
   restAfter,
   restSecFor,
   roundToGym,
+  stepDown,
   stepUp,
   warmupWeight,
   weightText,
@@ -198,7 +199,10 @@ export function bestSet(h: ExerciseHistory, kind: LoadKind): WorkSet {
 export function planForNext(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, history: ExerciseHistory[], week: number, lighter: boolean): NextPlan | null {
   const last = history[history.length - 1];
   if (!last) return null;
-  return planFromLastSession(p, ex, kind, gym, last.week, last.sets, workingSets(p, ex, week, lighter));
+  const plan = planFromLastSession(p, ex, kind, gym, last.week, last.sets, workingSets(p, ex, week, lighter));
+  if (!lighter || !plan?.increased) return plan;
+  // A lighter week keeps the same weights. The step up comes after it.
+  return { weightKg: (last.sets[last.sets.length - 1] as WorkSet).weightKg, increased: false, targetReps: plan.targetReps.map(() => ex.reps.max) };
 }
 
 // ---------- Suggestions for the step on screen ----------
@@ -323,7 +327,12 @@ export function progressionHint(c: SuggestContext): string | null {
 
 export function dropSuggestion(c: SuggestContext): number | null {
   const w = plannedWorkingWeight(c);
-  return w === null ? null : dropWeight(c.p, c.se.kind, w, c.gym);
+  if (w === null) return null;
+  const drop = dropWeight(c.p, c.se.kind, w, c.gym);
+  if (drop !== w) return drop;
+  // With small weights 10% rounds back to the same weight: go one step lighter, if there is one.
+  const step = stepDown(c.p, c.ex, c.se.kind, w, c.gym);
+  return step !== w && step > 0 ? step : null;
 }
 
 /** Label for a step in the set list and on the rest screen. */

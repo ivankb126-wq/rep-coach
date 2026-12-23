@@ -174,7 +174,7 @@ function WorkoutHeader({ s, backLabel, onBack, right }: { s: WorkoutSession; bac
 // ---------------- Set screen ----------------
 
 function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
-  const [sheet, setSheet] = useState<'exercises' | 'guide' | { edit: number } | null>(null);
+  const [sheet, setSheet] = useState<'exercises' | 'guide' | EditTarget | null>(null);
   const se = s.exercises[s.current] as SessionExercise;
   const step = currentStep(se) as Step;
   const c = contextFor(s, s.current, settings);
@@ -183,7 +183,8 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
   const stalled = stalledNow(p, c.history, se.kind);
   const noWorkYet = progressionSets(se).length === 0;
   const drop = stalled && noWorkYet && se.dropToKg === undefined ? dropSuggestion(c) : null;
-  const stepKey = `${s.id}-${s.current}-${se.sets.length}`;
+  // Correcting a set starts the next one from the corrected numbers.
+  const stepKey = `${s.id}-${s.current}-${se.sets.map((x) => `${x.weightKg}x${x.reps}x${x.rir}`).join()}`;
   const shown = shownOf(se);
 
   return (
@@ -221,7 +222,7 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
             if (logged) {
               const editable = logged.kind !== 'bike';
               return (
-                <button type="button" class="set-row done" aria-label={`${stepLabel(st)}: ${setValue(logged, se.kind)}${editable ? ', tap to change' : ''}`} disabled={!editable} onClick={() => editable && setSheet({ edit: i })}>
+                <button type="button" class="set-row done" aria-label={`${stepLabel(st)}: ${setValue(logged, se.kind)}${editable ? ', tap to change' : ''}`} disabled={!editable} onClick={() => editable && setSheet({ ex: s.current, set: i })}>
                   <span class="muted">{stepLabel(st)}</span>
                   <span class="set-val">
                     {setValue(logged, se.kind)}
@@ -248,10 +249,10 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
         </button>
       </div>
 
-      {sheet === 'exercises' && <ExercisesSheet s={s} settings={settings} onClose={() => setSheet(null)} />}
+      {sheet === 'exercises' && <ExercisesSheet s={s} settings={settings} onEdit={setSheet} onClose={() => setSheet(null)} />}
       {sheet === 'guide' && <GuideOverlay se={se} settings={settings} week={guideWeekFor(s, settings)} onClose={() => setSheet(null)} />}
       {sheet && typeof sheet === 'object' && (
-        <EditSetSheet s={s} se={se} index={sheet.edit} settings={settings} onClose={() => setSheet(null)} />
+        <EditSetSheet s={s} target={sheet} settings={settings} onClose={() => setSheet(null)} />
       )}
     </div>
   );
@@ -432,7 +433,6 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
 
   const worked = s.exercises[rest.exercise] as SessionExercise;
   const workedEx = exerciseById(p, worked.exerciseId);
-  const workedName = shownOf(worked).name;
   const hint = progressionHint(contextFor(s, rest.exercise, settings));
   const nextSe = s.exercises[s.current] as SessionExercise;
   const nextStep = currentStep(nextSe);
@@ -448,13 +448,13 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
         nextStep.kind === 'warmup' ? ` × ${nextStep.reps}` : nextStep.kind === 'bike' ? '' : ` × ${nextEx.reps.min}-${nextEx.reps.max}`
       }`
     : 'Finish';
-  const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextName.toLowerCase()}`) : 'Rest a little longer';
+  const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextName.toLowerCase()}`) : 'Start the next set now';
   // Once rest is over the ring is full again, around "Time for set 3".
   const offset = over ? 0 : 628.3 * (1 - (total ? remaining / total : 0));
 
   return (
     <div class={`w-screen rest-screen${over ? ' over' : ''}`}>
-      <WorkoutHeader s={s} backLabel={workedName} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
+      <WorkoutHeader s={s} backLabel={nextName} onBack={() => endRest(s)} right={workTotal ? `Set ${workDone} of ${workTotal} logged` : undefined} />
       <div class="rest-top">
         <div class="rest-word">{over ? 'REST OVER' : 'REST'}</div>
         <div class="ring-wrap">
@@ -547,6 +547,8 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
 
 function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
   const [pain, setPain] = useState<boolean | null>(null);
+  const [fixing, setFixing] = useState<number | null>(null);
+  const [edit, setEdit] = useState<EditTarget | null>(null);
   const now = useNow(true, 1000);
   const workSets = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.kind === 'work' || x.kind === 'extraRight').length, 0);
   const skipped = s.exercises.filter((e) => e.skipped && e.sets.length < e.steps.length);
@@ -592,6 +594,10 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
               <div class="card small">
                 <b>{shownOf(e).name}</b>
                 <div class="sub">{progressionHint(contextFor(s, i, settings))}</div>
+                <button type="button" class="link-btn" aria-expanded={fixing === i} onClick={() => setFixing(fixing === i ? null : i)}>
+                  Change sets
+                </button>
+                {fixing === i && <LoggedSets s={s} exIndex={i} onEdit={setEdit} />}
               </div>
             );
           })}
@@ -626,6 +632,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
           </button>
         </div>
       </div>
+      {edit && <EditSetSheet s={s} target={edit} settings={settings} onClose={() => setEdit(null)} />}
     </div>
   );
 }
@@ -751,7 +758,30 @@ function SweatAfter({ s }: { s: WorkoutSession }) {
 
 // ---------------- Sheets ----------------
 
-function ExercisesSheet({ s, settings, onClose }: { s: WorkoutSession; settings: AppSettings; onClose: () => void }) {
+interface EditTarget {
+  ex: number;
+  set: number;
+}
+
+/** The logged sets of an exercise you already finished, to correct one. */
+function LoggedSets({ s, exIndex, onEdit }: { s: WorkoutSession; exIndex: number; onEdit: (t: EditTarget) => void }) {
+  const se = s.exercises[exIndex] as SessionExercise;
+  return (
+    <div class="swap-panel">
+      {se.sets.map((x, i) =>
+        x.kind === 'bike' ? null : (
+          <button type="button" class="swap-choice" onClick={() => onEdit({ ex: exIndex, set: i })}>
+            <b>{stepLabel(se.steps[i] as Step)}</b>
+            <span class="small muted">{setValue(x, se.kind)}. Tap to change.</span>
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+function ExercisesSheet({ s, settings, onEdit, onClose }: { s: WorkoutSession; settings: AppSettings; onEdit: (t: EditTarget) => void; onClose: () => void }) {
+  const [fixing, setFixing] = useState<number | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [swapping, setSwapping] = useState<number | null>(null);
   const cur = s.exercises[s.current] as SessionExercise;
@@ -770,6 +800,14 @@ function ExercisesSheet({ s, settings, onClose }: { s: WorkoutSession; settings:
                 <b>{shown.name}</b> <span class="muted small">{i === s.current ? 'Now' : status}</span>
                 {shown.swap && <span class="muted small" style="display:block">Instead of {ex.name.toLowerCase()}</span>}
               </span>
+              {done && (
+                <span class="btns">
+                  <button type="button" class="btn-plain" aria-expanded={fixing === i} onClick={() => setFixing(fixing === i ? null : i)}>
+                    Change sets
+                  </button>
+                </span>
+              )}
+              {fixing === i && <LoggedSets s={s} exIndex={i} onEdit={onEdit} />}
               {!done && i !== s.current && (
                 <span class="btns">
                   <button
@@ -898,9 +936,14 @@ function ExercisesSheet({ s, settings, onClose }: { s: WorkoutSession; settings:
   );
 }
 
-function EditSetSheet({ s, se, index, settings, onClose }: { s: WorkoutSession; se: SessionExercise; index: number; settings: AppSettings; onClose: () => void }) {
+function EditSetSheet({ s, target, settings, onClose }: { s: WorkoutSession; target: EditTarget; settings: AppSettings; onClose: () => void }) {
+  const se = s.exercises[target.ex] as SessionExercise;
+  const index = target.set;
   const set = se.sets[index] as LoggedSet;
-  const [weight, setWeight] = useState(set.weightKg ?? 0);
+  const [weightText, setWeightText] = useState(formatKg(set.weightKg ?? 0));
+  const typed = Number.parseFloat(weightText);
+  const weight = Number.isFinite(typed) && typed >= 0 ? typed : null;
+  const step1 = (dir: 1 | -1) => setWeightText(formatKg(nudge(se.kind, weight ?? 0, dir, settings.gym)));
   const [reps, setReps] = useState(set.reps ?? 0);
   const [rir, setRir] = useState<number | undefined>(set.rir);
   const step = se.steps[index] as Step;
@@ -910,13 +953,19 @@ function EditSetSheet({ s, se, index, settings, onClose }: { s: WorkoutSession; 
         <div class="stepper">
           <div class="stepper-label">{weightLabel(se.kind)}</div>
           <div class="stepper-row">
-            <button type="button" class="step-btn" aria-label="Less" onClick={() => setWeight(nudge(se.kind, weight, -1, settings.gym))}>
+            <button type="button" class="step-btn" aria-label="Less" onClick={() => step1(-1)}>
               −
             </button>
-            <span class="stepper-value">
-              <span class="big-num">{formatKg(weight)}</span>
-            </span>
-            <button type="button" class="step-btn" aria-label="More" onClick={() => setWeight(nudge(se.kind, weight, 1, settings.gym))}>
+            <label class="stepper-value">
+              <input
+                class="big-input"
+                inputMode="decimal"
+                aria-label={weightLabel(se.kind)}
+                value={weightText}
+                onInput={(e) => setWeightText((e.target as HTMLInputElement).value.replace(',', '.'))}
+              />
+            </label>
+            <button type="button" class="step-btn" aria-label="More" onClick={() => step1(1)}>
               +
             </button>
           </div>
@@ -948,8 +997,10 @@ function EditSetSheet({ s, se, index, settings, onClose }: { s: WorkoutSession; 
       <button
         type="button"
         class="btn-save"
+        disabled={weight === null || reps < 1}
         onClick={() => {
-          editSet(s, s.current, index, { weightKg: weight, reps, ...(rir !== undefined ? { rir } : {}) });
+          if (weight === null) return;
+          editSet(s, target.ex, index, { weightKg: weight, reps, ...(rir !== undefined ? { rir } : {}) });
           onClose();
         }}
       >

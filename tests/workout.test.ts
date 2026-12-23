@@ -4,11 +4,13 @@ import { program as p } from '../src/lib/program';
 import {
   bestSet,
   currentStep,
+  dropSuggestion,
   exerciseById,
   historyFor,
   isSessionComplete,
   newSession,
   nextOpenExercise,
+  plannedWorkingWeight,
   progressionHint,
   progressionSets,
   restAfterLogging,
@@ -144,5 +146,27 @@ describe('history and suggestions', () => {
     const sessions = [1, 2, 3, 4].map((i) => finishedA(3, `2026-12-0${i}`, [[18, 10, 2], [18, 9, 2], [18, 8, 2]], `x${i}`));
     expect(stalledNow(p, historyFor(sessions, 'dumbbell-bench-press'), 'dumbbell')).toBe(true);
     expect(stalledNow(p, historyFor(sessions.slice(0, 3), 'dumbbell-bench-press'), 'dumbbell')).toBe(false);
+  });
+});
+
+describe('lighter weights', () => {
+  const plan = (sets: [number, number, number][], lighter: boolean) => {
+    const done = finishedA(4, '2026-12-28', sets, 'l1');
+    const s = newSession(p, 'A', '2027-01-04', 5, { ...opts, lighter }, 0, 'l2');
+    return ctx(s, 1, historyFor([done], (s.exercises[1] as SessionExercise).key, 'l2'));
+  };
+  const top = exerciseById(p, 'dumbbell-bench-press').reps.max;
+
+  it('a lighter week keeps the weight, the step up comes after it', () => {
+    const sets: [number, number, number][] = [[14, top, 3], [14, top, 3], [14, top, 3]];
+    expect(plannedWorkingWeight(plan(sets, false))).toBe(16);
+    expect(plannedWorkingWeight(plan(sets, true))).toBe(14);
+  });
+
+  it('Drop 10% always drops, also with small dumbbells', () => {
+    const c = plan([[6, 8, 1]], false);
+    const drop = dropSuggestion(c);
+    expect(drop).not.toBeNull();
+    expect(drop as number).toBeLessThan(6);
   });
 });

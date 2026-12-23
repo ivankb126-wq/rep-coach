@@ -65,7 +65,7 @@ export function DayContent({ p, settings, date, week, runLink }: Props) {
             </div>
           </div>
           <div class="soft-card">
-            <b>Effort this week:</b> {phaseForWeek(p, week).effort}
+            <b>Effort this week:</b> {settings.lighterWeeks.includes(week) ? 'easier than usual. Stop every set with a few reps to spare.' : phaseForWeek(p, week).effort}
           </div>
         </>
       )}
