@@ -16,9 +16,11 @@ export function MealsPage({ settings, planned }: { settings: AppSettings; planne
   const targets = targetsText(kcal, protein, Object.fromEntries(p.nutrition.meals.map((m) => [m.id, m.kcal])));
   const [manual, setManual] = useState<'copy' | 'paste' | null>(null);
   const [text, setText] = useState('');
+  const [older, setOlder] = useState<string | null>(null);
   const coming = planned.filter((m) => m.date >= today);
   const lastDay = coming.reduce((a, m) => (m.date > a ? m.date : a), '');
   const sent = settings.pantryKcalSent;
+  const ended = !lastDay && planned.length > 0 ? planned.reduce((a, m) => (m.date > a ? m.date : a), '') : null;
 
   const markSent = () => updateSettings((s) => ({ ...s, pantryKcalSent: kcal }));
   const copy = async () => {
@@ -31,13 +33,15 @@ export function MealsPage({ settings, planned }: { settings: AppSettings; planne
       setManual('copy');
     }
   };
-  const use = (pasted: string): boolean => {
-    const n = saveWeek(pasted);
-    if (n === null) {
-      toast('That is not a Pantry Planner week. Copy it there first.');
+  const use = (pasted: string, force = false): boolean => {
+    const r = saveWeek(pasted, today, force);
+    setOlder('problem' in r && r.problem === 'older' ? pasted : null);
+    if ('problem' in r) {
+      if (r.problem === 'notAWeek') toast('That is not a Pantry Planner week. Copy it there first.');
+      if (r.problem === 'over') toast('That week is over. Make a new plan in Pantry Planner first.');
       return false;
     }
-    toast(`${n} meals added to your days.`);
+    toast(`${r.saved} meals added to your days.`);
     setManual(null);
     setText('');
     return true;
@@ -72,7 +76,30 @@ export function MealsPage({ settings, planned }: { settings: AppSettings; planne
             <a href={href('log', today)}>daily log</a>. Swapped a meal in Pantry Planner? Copy the week there again and paste it here.
           </div>
         ) : (
-          <div>No meals yet. Follow the three steps below, once a week.</div>
+          <div>
+            {ended ? (
+              <>
+                <b>Your last week ended on {formatLong(ended)}.</b> Make a new plan in Pantry Planner, tap Copy this week there, then paste it here.
+              </>
+            ) : (
+              'No meals yet. Follow the three steps below, once a week.'
+            )}
+          </div>
+        )}
+        {older !== null && (
+          <div class="cue-card offer-card">
+            <span>
+              <b>This looks like an older week.</b> It ends before the one you already have here.
+            </span>
+            <span class="tag-row">
+              <button type="button" class="btn-outline" onClick={() => setOlder(null)}>
+                Keep the newer one
+              </button>
+              <button type="button" class="btn-plain" onClick={() => use(older, true)}>
+                Use the older one
+              </button>
+            </span>
+          </div>
         )}
         <button type="button" class="btn-outline" onClick={() => void paste()}>
           Paste my week

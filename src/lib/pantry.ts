@@ -91,13 +91,22 @@ export function togglePlanned(log: DayLog, m: PlannedMeal): DayLog {
   return next;
 }
 
+/** The ticked Pantry meals of a day, read back from the log (the plan may have changed since). */
+function eatenFrom(log: DayLog, date: ISODate): PlannedMeal[] {
+  return (log.extras ?? []).flatMap((e) => {
+    const [tag, slot, ...id] = e.id.split(':');
+    if (tag !== 'pp' || !MEAL_SLOTS.includes(slot as MealSlot)) return [];
+    return [{ date, slot: slot as MealSlot, id: id.join(':'), title: e.name, kcal: e.kcal, proteinG: e.proteinG }];
+  });
+}
+
 /**
- * The day's planned meals in eating order. A slot where the program's own meal is already ticked is left
- * out, so nothing counts twice.
+ * The day's planned meals in eating order. A meal already eaten at that time of day stays, whatever a newer
+ * plan says, and a slot where the program's own meal is ticked is left out, so nothing counts twice.
  */
 export function plannedFor(all: PlannedMeal[], date: ISODate, log: DayLog): PlannedMeal[] {
-  return all
-    .filter((m) => m.date === date && (isEaten(log, m) || !log.meals?.includes(m.slot)))
+  const eaten = eatenFrom(log, date);
+  return [...eaten, ...all.filter((m) => m.date === date && !log.meals?.includes(m.slot) && !eaten.some((e) => e.slot === m.slot))]
     .sort((a, b) => MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
 }
 
@@ -181,12 +190,30 @@ export const loadPlanned = planned.load;
 export const usePlanned = planned.use;
 export const getPlanned = (): PlannedMeal[] => planned.get() ?? [];
 
-/** Saves a pasted week. Returns how many meals it has, or null when the text is not a Pantry Planner week. */
-export function saveWeek(text: string): number | null {
+const lastDate = (meals: PlannedMeal[]) => meals.reduce((a, m) => (m.date > a ? m.date : a), '');
+
+/** Why a pasted week should not simply be saved: it is over, or it ends before the week already here. */
+export function weekProblem(week: PastedWeek, have: PlannedMeal[], today: ISODate): 'over' | 'older' | null {
+  const end = lastDate(week.meals);
+  if (end < today) return 'over';
+  return end < lastDate(have) ? 'older' : null;
+}
+
+/** Saves a pasted week. `force` replaces a newer week, after asking. */
+export function saveWeek(text: string, today: ISODate, force = false): { saved: number } | { problem: 'notAWeek' | 'over' | 'older' } {
   const week = parseWeek(text);
-  if (!week) return null;
+  if (!week) return { problem: 'notAWeek' };
+  const problem = weekProblem(week, getPlanned(), today);
+  if (problem && !(force && problem === 'older')) return { problem };
   planned.set(mergeWeek(getPlanned(), week));
-  return week.meals.length;
+  return { saved: week.meals.filter((m) => m.date >= today).length };
+}
+
+/** What Today should remind Ivan of: a target he has not sent yet, or a week that has run out. */
+export function pantryReminder(sentKcal: number | null, kcal: number, meals: PlannedMeal[], today: ISODate): { kind: 'target'; sent: number } | { kind: 'ended'; date: ISODate } | null {
+  if (sentKcal !== null && sentKcal !== kcal) return { kind: 'target', sent: sentKcal };
+  const end = lastDate(meals);
+  return end && end < today ? { kind: 'ended', date: end } : null;
 }
 
 export function clearPlanned() {

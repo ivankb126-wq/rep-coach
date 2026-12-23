@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { dayTotals, kcalChangeFor, kcalTarget, sevenDayAverage, type DayLog, type DayLogs, type TwoWeekCheck } from '../lib/body';
-import type { ISODate } from '../lib/dates';
+import { formatLong, type ISODate } from '../lib/dates';
 import { formatKg } from '../lib/engine';
 import { updateDay } from '../lib/log';
-import { isEaten, plannedEntryId, plannedFor, togglePlanned, type PlannedMeal } from '../lib/pantry';
+import { clearPlanned, isEaten, pantryReminder, plannedEntryId, plannedFor, togglePlanned, type PlannedMeal } from '../lib/pantry';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
 import { newId } from '../lib/sessions';
@@ -45,7 +45,7 @@ export function Ring({ value, target, label, unit, color, size = 76 }: { value: 
         <div class="ring-stat-label">{label}</div>
         <div class="ring-stat-value">
           {value.toLocaleString('en-GB')}
-          <span> {unit}</span>
+          {unit && <span> {unit}</span>}
         </div>
       </div>
     </div>
@@ -58,7 +58,7 @@ export function FoodRings({ date, days, settings, size }: { date: ISODate; days:
   return (
     <div class="ring-row">
       <Ring value={t.proteinG} target={n.proteinG.min} label={`Protein, aim ${n.proteinG.min}-${n.proteinG.max} g`} unit="g" color="var(--accent)" size={size} />
-      <Ring value={t.kcal} target={kcal} label={`Calories, aim ${kcal.toLocaleString('en-GB')}`} unit="kcal" color="var(--water-icon)" size={size} />
+      <Ring value={t.kcal} target={kcal} label={`Calories, aim ${kcal.toLocaleString('en-GB')}`} unit="" color="var(--water-icon)" size={size} />
     </div>
   );
 }
@@ -391,6 +391,38 @@ export function LogSummary({ date, days, planned, settings, isToday }: { date: I
   );
 }
 
+/** Keeps the two apps in step: a new target to send, or a week that has run out. */
+export function PantryReminder({ planned, settings, today }: { planned: PlannedMeal[]; settings: AppSettings; today: ISODate }) {
+  const kcal = kcalTarget(p, settings);
+  const r = pantryReminder(settings.pantryKcalSent, kcal, planned, today);
+  if (!r) return null;
+  // Hiding means: stop reminding until the link is used again.
+  const hide = () => (r.kind === 'target' ? updateSettings((s) => ({ ...s, pantryKcalSent: null })) : clearPlanned());
+  return (
+    <div class="cue-card offer-card">
+      <span>
+        {r.kind === 'target' ? (
+          <>
+            <b>Pantry Planner still plans for {r.sent.toLocaleString('en-GB')} kcal.</b> Your target is now {kcal.toLocaleString('en-GB')}.
+          </>
+        ) : (
+          <>
+            <b>Your Pantry Planner week ended on {formatLong(r.date)}.</b> Make a new plan there and paste it here.
+          </>
+        )}
+      </span>
+      <span class="tag-row">
+        <a class="btn-outline" href={href('meals')}>
+          {r.kind === 'target' ? 'Send the new target' : 'Paste my week'}
+        </a>
+        <button type="button" class="btn-plain" onClick={hide}>
+          Hide
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** The 2-week body weight check (spec 7), with one clear instruction. */
 export function CheckCard({ check, settings }: { check: TwoWeekCheck; settings: AppSettings }) {
   const target = kcalTarget(p, settings);
@@ -398,7 +430,7 @@ export function CheckCard({ check, settings }: { check: TwoWeekCheck; settings: 
   const rate = `${check.ratePerWeek >= 0 ? '+' : ''}${formatKg(check.ratePerWeek)} kg a week`;
   const answer = (apply: boolean) => {
     updateSettings((s) => ({ ...s, kcalChecks: [...s.kcalChecks, check.week], kcalExtra: apply ? s.kcalExtra + change : s.kcalExtra }));
-    if (apply && change !== 0) toast(`New target: ${(target + change).toLocaleString('en-GB')} kcal a day.`);
+    if (apply && change !== 0) toast(`New target: ${(target + change).toLocaleString('en-GB')} kcal a day.${settings.pantryKcalSent !== null ? ' Send it to Pantry Planner too.' : ''}`);
   };
   return (
     <div class={check.advice === 'onTarget' ? 'soft-card offer-card' : 'cue-card offer-card'}>

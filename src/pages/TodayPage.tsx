@@ -16,7 +16,7 @@ import { feelText, type RunSession } from '../lib/run';
 import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
 import { measurementDue, pendingCheck, type DayLogs, type Measurement } from '../lib/body';
-import { CheckCard, DailyLog, LogSummary } from '../components/DailyLog';
+import { CheckCard, DailyLog, LogSummary, PantryReminder } from '../components/DailyLog';
 import type { PlannedMeal } from '../lib/pantry';
 import { applyUpdate, isInstalled, isIPhone, useUpdateReady } from '../lib/pwa';
 import type { WorkoutKey } from '../lib/types';
@@ -167,6 +167,8 @@ export function TodayPage({
           )}
 
           {check && <CheckCard check={check} settings={settings} />}
+
+          {(isToday || status === 'before') && <PantryReminder planned={planned} settings={settings} today={today} />}
 
           {offer && (
             <div class="cue-card offer-card">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayTotals, type DayLog } from '../src/lib/body';
-import { cleanRecipes, fitRecipes, isEaten, mergeWeek, parseWeek, plannedFor, searchRecipes, targetsText, togglePlanned, type PlannedMeal } from '../src/lib/pantry';
+import { cleanRecipes, fitRecipes, isEaten, mergeWeek, parseWeek, pantryReminder, plannedFor, searchRecipes, targetsText, togglePlanned, weekProblem, type PlannedMeal } from '../src/lib/pantry';
 import { program as p } from '../src/lib/program';
 
 const meal = (date: string, slot: PlannedMeal['slot'], title = 'Sarma', kcal = 900, proteinG = 45): PlannedMeal => ({ date, slot, id: title.toLowerCase(), title, kcal, proteinG });
@@ -25,6 +25,24 @@ describe('week pasted from Pantry Planner', () => {
   });
 });
 
+describe('old weeks and reminders', () => {
+  const week = (from: string, to: string) => ({ start: from, meals: [meal(from, 'lunch'), meal(to, 'dinner')] });
+  it('spots a week that is over, or older than the one here', () => {
+    const have = [meal('2027-01-10', 'dinner')];
+    expect(weekProblem(week('2026-12-28', '2027-01-03'), have, '2027-01-05')).toBe('over');
+    expect(weekProblem(week('2027-01-02', '2027-01-08'), have, '2027-01-05')).toBe('older');
+    expect(weekProblem(week('2027-01-04', '2027-01-10'), have, '2027-01-05')).toBeNull();
+    expect(weekProblem(week('2027-01-05', '2027-01-11'), have, '2027-01-05')).toBeNull();
+  });
+  it('reminds of a new target and of a finished week, only when the link is used', () => {
+    const have = [meal('2027-01-10', 'dinner')];
+    expect(pantryReminder(null, 3000, [], '2027-01-11')).toBeNull();
+    expect(pantryReminder(2800, 3000, have, '2027-01-05')).toEqual({ kind: 'target', sent: 2800 });
+    expect(pantryReminder(3000, 3000, have, '2027-01-10')).toBeNull();
+    expect(pantryReminder(3000, 3000, have, '2027-01-11')).toEqual({ kind: 'ended', date: '2027-01-10' });
+  });
+});
+
 describe('ticking planned meals', () => {
   const m = meal('2026-12-28', 'dinner');
   it('counts once, and unticking takes it away', () => {
@@ -37,6 +55,13 @@ describe('ticking planned meals', () => {
     const log: DayLog = { meals: ['dinner'] };
     expect(plannedFor([m], '2026-12-28', log)).toEqual([]);
     expect(plannedFor([m], '2026-12-28', {})).toEqual([m]);
+  });
+  it('an eaten lunch stays when a new plan has another one', () => {
+    const lunch = meal('2026-12-28', 'lunch', 'Pasta', 700, 30);
+    const log = togglePlanned({}, lunch);
+    const newer = [meal('2026-12-28', 'lunch', 'Soup'), m];
+    expect(plannedFor(newer, '2026-12-28', log)).toEqual([lunch, m]);
+    expect(plannedFor(newer, '2026-12-28', {}).map((x) => x.title)).toEqual(['Soup', 'Sarma']);
   });
   it('shows the day in eating order', () => {
     const all = [meal('2026-12-28', 'dinner'), meal('2026-12-28', 'breakfast'), meal('2026-12-29', 'lunch'), meal('2026-12-28', 'snack')];
