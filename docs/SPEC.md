@@ -107,6 +107,15 @@ Otherwise keep the weight and aim for one more rep. Show the rule on the rest sc
 
 **3g. Warm-up.** Before the first exercise of each workout: 5 min easy bike, then two warm-up sets of that exercise at about 50% x 10 and 75% x 5, rounded to weights his gym has. Warm-up sets are logged but never count toward progression.
 
+**3i. Rules added 2026-12-24 (Ivan's OK), from the books he found.** They replace 3b, 3c and 3d where they differ. Numbers live in `program.json` (`rules`).
+- **The first set decides.** Only the first set at a weight can change it; fewer reps on later sets is normal tiredness. Too heavy: about 4% lighter per rep short of the range, at least one step, at most 40%. Assisted pull-up: 2.5 kg more help per rep. A first set above the range goes up the same way (at most 20%), not in a session that is light on purpose. Next session starts lighter only when the first set was too heavy.
+- **Going up.** Bars, machines and cables: first set at the top of the range, the others at most one rep short, all at the target RIR. Dumbbells, and weights where one step costs more reps than the range is wide: every set at the top, as before.
+- **Break.** 14 days or more without a gym workout: the first time back, each exercise is about 10% lighter with half the sets, then back at the old weight if the first set was fine. The 10% is our own careful number; the books only say that strength lasts about 4 weeks and returns fast.
+- **Stuck** for 3 sessions: one session about 10% lighter, then back to the same weight.
+- **Joint pain.** When finishing, Ivan marks which exercises hurt. Only those are about 10% lighter with half the sets next time. Then one step of 10% back. Hurt twice in a row: suggest a swap, and a doctor or physiotherapist if it lasts for weeks. "Not sure" offers a lighter week, as before.
+- **Weekly questions.** Before the first workout of a week, five taps about last week (motivation, sleep, strength, stress, aches). Two or more: offer a lighter week.
+- **Practice set.** About every 4 weeks from week 3, on the last set of a small two-sided machine exercise (never one-arm lifts or big lifts): he says at which rep 2 seemed left, then goes to the last good rep. The app shows how close he was. Optional.
+
 **3h. Session estimate.** Show expected time on Today (warm-up + sets x (about 45 s work + rest)).
 
 ## 4. Exercise library and visuals

@@ -85,6 +85,12 @@ export interface Program {
   rules: {
     increments: { dumbbellStepKg: number; upperKg: number; lowerKg: number; assistedKg: number };
     stall: { sessions: number; dropPercent: number; lighterWeekExercises: number };
+    /** How far to change a wrong weight: about `percentPerRep` for each rep outside the range. */
+    loadChange: { percentPerRep: number; maxDownPercent: number; maxUpPercent: number; assistedKgPerRep: number };
+    /** Days without a gym workout that count as a break, and how much lighter the first session back is. */
+    break: { days: number; dropPercent: number };
+    weeklyCheck: { yesForLighter: number };
+    practiceEveryDays: number;
     lighterWeekSetsFactor: number;
     estimate: { workSec: number; warmupRestSec: number; setupSec: number };
   };

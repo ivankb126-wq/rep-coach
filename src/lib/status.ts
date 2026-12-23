@@ -75,13 +75,14 @@ export function stalledIn(p: Program, settings: AppSettings, sessions: WorkoutSe
 
 export interface LighterOffer {
   week: number;
-  reason: 'stalls' | 'pain';
+  reason: 'stalls' | 'pain' | 'tired';
   stalled: number;
 }
 
 /**
  * Offer a lighter week (half the sets) when 3 or more exercises stalled this week, or joint pain
- * was marked in the last 7 days (spec 3d). The offer is for this week if a gym session is still
+ * without a clear exercise was marked in the last 7 days, or last week's questions had 2 or more signs of
+ * tiredness (spec 3d). The offer is for this week if a gym session is still
  * to come, otherwise for next week.
  */
 export function lighterOffer(p: Program, settings: AppSettings, sessions: WorkoutSession[], today: ISODate): LighterOffer | null {
@@ -89,13 +90,26 @@ export function lighterOffer(p: Program, settings: AppSettings, sessions: Workou
   if (week < 1 || week > p.weeks) return null;
   const stalled = stalledIn(p, settings, sessions, weekDates(settings, week)).length;
   const pain = settings.jointPainDate !== null && daysBetween(settings.jointPainDate, today) >= 0 && daysBetween(settings.jointPainDate, today) < 7;
-  if (stalled < p.rules.stall.lighterWeekExercises && !pain) return null;
+  const signs = settings.weekChecks.find((c) => c.week === week - 1)?.yes.length ?? 0;
+  const tired = signs >= p.rules.weeklyCheck.yesForLighter;
+  const stuck = stalled >= p.rules.stall.lighterWeekExercises;
+  if (!stuck && !pain && !tired) return null;
   const restOfWeek = weekDates(settings, week).filter((d) => d >= today);
   const gymLeft = restOfWeek.some((d) => (sessionsOn(settings, d).filter(isGym) as WorkoutKey[]).some((k) => !isWorkoutDone(sessions, d, k)));
+  // Last week's tiredness says nothing about next week.
+  if (!gymLeft && !stuck && !pain) return null;
   const target = gymLeft ? week : week + 1;
   if (target > p.weeks) return null;
   if (settings.lighterWeeks.includes(target) || settings.lighterDeclinedWeeks.includes(target)) return null;
-  return { week: target, reason: pain ? 'pain' : 'stalls', stalled };
+  return { week: target, reason: pain ? 'pain' : tired && gymLeft ? 'tired' : 'stalls', stalled };
+}
+
+/** The week to ask the recovery questions about: last week, if he trained then, until this week's first workout. */
+export function recoveryCheckDue(p: Program, settings: AppSettings, sessions: WorkoutSession[], today: ISODate): number | null {
+  const week = weekNumber(settings, today);
+  if (week < 2 || week > p.weeks || settings.weekChecks.some((c) => c.week === week - 1)) return null;
+  const trained = (w: number) => weekDates(settings, w).some((d) => finishedOn(sessions, d).length > 0);
+  return trained(week - 1) && !trained(week) ? week - 1 : null;
 }
 
 const WEEK_MS = 7 * 86_400_000;

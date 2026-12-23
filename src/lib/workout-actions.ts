@@ -1,6 +1,6 @@
 // Changes to the workout on screen. Each one copies the session, changes it and saves it, so the
 // app shows the right state straight away when reopened (spec 1).
-import { addRest, historyKey, loadKind, startRest, type Step } from './engine';
+import { addRest, buildSteps, historyKey, loadKind, startRest, type Step } from './engine';
 import { guideFor } from './guides';
 import { program as p } from './program';
 import { activeSession, getSessions, newId, saveSession, deleteSession } from './sessions';
@@ -8,7 +8,7 @@ import type { AppSettings } from './settings';
 import type { ISODate } from './dates';
 import type { WorkoutKey } from './types';
 import { SIP_ML } from './water';
-import { currentStep, historyFor, isExerciseDone, newSession, nextOpenExercise, moveWarmup, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
+import { currentStep, easierFor, halfSets, historyFor, isExerciseDone, newSession, nextOpenExercise, moveWarmup, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
 import { exerciseById, swapHistoryKey } from './workout';
 
 function copy(s: WorkoutSession): WorkoutSession {
@@ -39,6 +39,7 @@ export function startWorkout(workout: WorkoutKey, date: ISODate, week: number, s
       lighter: settings.lighterWeeks.includes(week),
       gym: settings.gym,
       rest: { compound: settings.restCompoundSec, isolation: settings.restIsolationSec },
+      sessions: getSessions(),
     },
     Date.now(),
     newId(),
@@ -58,12 +59,12 @@ export function contextFor(s: WorkoutSession, exIndex: number, settings: AppSett
     week: s.week,
     gym: settings.gym,
     history: historyFor(getSessions(), se.key, s.id),
-    lighter: s.lighter,
+    lighter: halfSets(s, se),
   };
 }
 
 /** Log the step on screen and start the rest timer if one follows. */
-export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; reps?: number; rir?: number }) {
+export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; reps?: number; rir?: number; guess?: number }) {
   const next = copy(s);
   const exIndex = next.current;
   const se = next.exercises[exIndex];
@@ -78,6 +79,7 @@ export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; r
   if (values.weightKg !== undefined) logged.weightKg = values.weightKg;
   if (values.reps !== undefined) logged.reps = values.reps;
   if (values.rir !== undefined) logged.rir = values.rir;
+  if (values.guess !== undefined) logged.guess = values.guess;
   se.sets.push(logged);
 
   const restSec = restAfterLogging(p, next, exIndex, step);
@@ -148,18 +150,30 @@ export function undoLastSet(s: WorkoutSession, exIndex: number) {
   saveSession(next);
 }
 
-export function setDrop(s: WorkoutSession, exIndex: number, kg: number) {
+/** Stuck: this session about 10% lighter, the next one back at the same weight. */
+export function setDrop(s: WorkoutSession, exIndex: number, drop: { dropToKg: number; returnKg: number }) {
   const next = copy(s);
   const se = next.exercises[exIndex];
   if (!se) return;
-  se.dropToKg = kg;
+  Object.assign(se, drop, { easyFor: 'stall' });
   saveSession(next);
 }
 
-export function finishWorkout(s: WorkoutSession, jointPain: boolean) {
+export function setPractice(s: WorkoutSession, exIndex: number, on: boolean) {
+  const next = copy(s);
+  const se = next.exercises[exIndex];
+  if (!se) return;
+  if (on) se.practice = true;
+  else delete se.practice;
+  saveSession(next);
+}
+
+/** `painful`: the exercises that hurt, by index. They are lighter next time. */
+export function finishWorkout(s: WorkoutSession, jointPain: boolean, painful: number[] = []) {
   const next = copy(s);
   next.finishedAt = Date.now();
   next.jointPain = jointPain;
+  for (const i of painful) if (next.exercises[i]) next.exercises[i].pain = true;
   delete next.rest;
   saveSession(next);
 }
@@ -215,5 +229,12 @@ export function swapExercise(s: WorkoutSession, exIndex: number, swapId: string 
     se.key = historyKey(ex, se.kind);
   }
   delete se.dropToKg;
+  delete se.returnKg;
+  delete se.easyFor;
+  // What hurt or needs a lighter start belongs to the exercise, not to its swap: work it out again.
+  const easy = easierFor(p, ex, se.kind, se.key, settings.gym, getSessions(), s.date, s.week);
+  if (easy) Object.assign(se, { easyFor: easy.reason, dropToKg: easy.dropToKg, returnKg: easy.returnKg });
+  const isWarm = (x: Step) => x.kind === 'bike' || x.kind === 'warmup';
+  se.steps = [...se.steps.filter(isWarm), ...buildSteps(p, ex, s.week, { first: false, extraRightArm: settings.extraRightArmSet, lighter: halfSets(next, se) })];
   saveSession(next);
 }

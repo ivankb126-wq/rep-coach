@@ -40,7 +40,15 @@ export interface AppSettings extends PlanSettings {
   exerciseNotes: Record<string, string>;
   /** Missed workouts he chose to leave out, as "date:workout". */
   missedSkipped: string[];
+  /** The weekly recovery questions: which ones were true, by the week they are about. */
+  weekChecks: { week: number; yes: RecoverySign[] }[];
+  /** Day the practice set was last turned down (it then waits a week). */
+  practiceSkippedOn: string | null;
 }
+
+/** Signs that he is not recovering. Two or more in one week: offer a lighter week. */
+export const RECOVERY_SIGNS = ['motivation', 'sleep', 'strength', 'stress', 'aches'] as const;
+export type RecoverySign = (typeof RECOVERY_SIGNS)[number];
 
 export const NOTE_MAX = 200;
 
@@ -68,6 +76,8 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     pastTemplates: [],
     exerciseNotes: {},
     missedSkipped: [],
+    weekChecks: [],
+    practiceSkippedOn: null,
   };
 }
 
@@ -126,6 +136,12 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
       : [],
     exerciseNotes: cleanNotes(r.exerciseNotes),
     missedSkipped: Array.isArray(r.missedSkipped) ? r.missedSkipped.filter((x): x is string => typeof x === 'string').slice(-60) : [],
+    weekChecks: Array.isArray(r.weekChecks)
+      ? r.weekChecks
+          .filter((c) => c && Number.isInteger(c.week) && c.week >= 1 && c.week <= p.weeks && Array.isArray(c.yes))
+          .map((c) => ({ week: c.week, yes: RECOVERY_SIGNS.filter((x) => c.yes.includes(x)) }))
+      : [],
+    practiceSkippedOn: typeof r.practiceSkippedOn === 'string' && isValidISO(r.practiceSkippedOn) ? r.practiceSkippedOn : null,
   };
 }
 

@@ -13,7 +13,11 @@ interface Props {
   week: number;
   /** Today, with the run still to do while the main button is for the gym: show a link to the run timer. */
   runLink?: boolean;
+  easy?: EasyMap;
 }
+
+/** Exercises that are lighter today, by id: first time after a break, or it hurt last time. */
+export type EasyMap = Record<string, 'break' | 'pain'>;
 
 export interface DayStats {
   exercises: number;
@@ -23,7 +27,7 @@ export interface DayStats {
 }
 
 /** Totals for the day's sessions, for the stats line (spec 8 Today). */
-export function dayStats(p: Program, settings: Props['settings'], date: ISODate, week: number): DayStats | null {
+export function dayStats(p: Program, settings: Props['settings'], date: ISODate, week: number, easy: EasyMap = {}): DayStats | null {
   const list = sessionsOn(settings, date);
   if (list.length === 0) return null;
   let exercises = 0;
@@ -36,7 +40,7 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
       minutes += run.totalMin.min;
       minutesMax += run.totalMin.max;
     } else {
-      const s = summarizeWorkout(p, p.workouts[k], week, settings.extraRightArmSet, settings.lighterWeeks.includes(week));
+      const s = summarizeWorkout(p, p.workouts[k], week, settings.extraRightArmSet, settings.lighterWeeks.includes(week), Object.keys(easy));
       exercises += s.exercises;
       hardSets += s.hardSets;
       minutes += s.minutes;
@@ -46,7 +50,7 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
   return { exercises, hardSets, minutes, ...(minutesMax !== minutes ? { minutesMax } : {}) };
 }
 
-export function DayContent({ p, settings, date, week, runLink }: Props) {
+export function DayContent({ p, settings, date, week, runLink, easy = {} }: Props) {
   const list = sessionsOn(settings, date);
   const gym = list.filter((k): k is WorkoutKey => k !== 'run');
   const hasRun = list.includes('run');
@@ -70,14 +74,14 @@ export function DayContent({ p, settings, date, week, runLink }: Props) {
         </>
       )}
       {gym.map((k) => (
-        <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} lighter={settings.lighterWeeks.includes(week)} showTitle={multi} />
+        <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} lighter={settings.lighterWeeks.includes(week)} easy={easy} showTitle={multi} />
       ))}
       {hasRun && <RunCard p={p} settings={settings} date={date} week={week} showSameDay={gym.length > 0} runLink={runLink === true} />}
     </>
   );
 }
 
-function WorkoutList({ p, k, week, extraRightArm, lighter, showTitle }: { p: Program; k: WorkoutKey; week: number; extraRightArm: boolean; lighter: boolean; showTitle: boolean }) {
+function WorkoutList({ p, k, week, extraRightArm, lighter, easy, showTitle }: { p: Program; k: WorkoutKey; week: number; extraRightArm: boolean; lighter: boolean; easy: EasyMap; showTitle: boolean }) {
   const w = p.workouts[k];
   const first = w.exercises[0];
   return (
@@ -91,7 +95,7 @@ function WorkoutList({ p, k, week, extraRightArm, lighter, showTitle }: { p: Pro
       </div>
       <div class="ex-list">
         {w.exercises.map((ex, i) => (
-          <ExerciseRow key={ex.id} p={p} ex={ex} n={i + 1} week={week} extraRightArm={extraRightArm} lighter={lighter} />
+          <ExerciseRow key={ex.id} p={p} ex={ex} n={i + 1} week={week} extraRightArm={extraRightArm} lighter={lighter} easy={easy[ex.id]} />
         ))}
       </div>
     </>

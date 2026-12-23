@@ -130,13 +130,13 @@ export interface WorkSet {
 /**
  * Double progression (spec 3b): every working set at the top of the range and at or above the
  * target RIR. The last set of an isolation exercise may go to failure when the phase allows it
- * (spec 3a), so that set only needs the reps.
+ * (spec 3a), so that set only needs the reps. With `slack` the sets after the first may be that many reps short.
  */
-export function readyToProgress(p: Program, ex: Exercise, week: number, sets: WorkSet[]): boolean {
+export function readyToProgress(p: Program, ex: Exercise, week: number, sets: WorkSet[], slack = 0): boolean {
   if (sets.length === 0) return false;
   const target = phaseForWeek(p, week).rir.min;
   const failureOk = lastSetToFailureAllowed(p, ex, week);
-  return sets.every((s, i) => s.reps >= ex.reps.max && (s.rir >= target || (failureOk && i === sets.length - 1)));
+  return sets.every((s, i) => s.reps >= ex.reps.max - (i > 0 ? slack : 0) && (s.rir >= target || (failureOk && i === sets.length - 1)));
 }
 
 /**
@@ -144,14 +144,55 @@ export function readyToProgress(p: Program, ex: Exercise, week: number, sets: Wo
  * when the target is 3 left, is really a 4-rep weight.
  */
 export function tooHeavy(ex: Exercise, set: WorkSet, targetRir: number): boolean {
-  return set.reps + Math.min(0, set.rir - targetRir) < ex.reps.min;
+  return repsAtTarget(set, targetRir) < ex.reps.min;
+}
+
+/** Reps this set is worth at the target effort. */
+const repsAtTarget = (set: WorkSet, targetRir: number) => set.reps + Math.min(0, set.rir - targetRir);
+
+/** How many reps one step up costs, at about 4% of the weight per rep. */
+export function stepInReps(p: Program, ex: Exercise, kind: LoadKind, kg: number, gym: GymSettings): number {
+  const r = p.rules.loadChange;
+  const step = Math.abs(stepUp(p, ex, kind, kg, gym) - kg);
+  if (kind === 'assisted') return step / r.assistedKgPerRep;
+  return kg > 0 ? (step / kg) * (100 / r.percentPerRep) : Infinity;
+}
+
+/**
+ * Reps the later sets may be short of the top and still go up: one. Not with dumbbells, or where the step is
+ * so big for this weight that he would land below the range.
+ */
+export function progressSlack(p: Program, ex: Exercise, kind: LoadKind, kg: number, gym: GymSettings): number {
+  return kind !== 'dumbbell' && stepInReps(p, ex, kind, kg, gym) <= ex.reps.max - ex.reps.min ? 1 : 0;
+}
+
+/** The weight that brings a too heavy set back into the range: about 4% per rep short, at least one step. */
+export function lighterFor(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, set: WorkSet, targetRir: number): number {
+  const r = p.rules.loadChange;
+  const short = Math.max(0, ex.reps.min - repsAtTarget(set, targetRir));
+  const step = stepDown(p, ex, kind, set.weightKg, gym);
+  if (kind === 'assisted') return Math.max(step, roundToGym(kind, set.weightKg + short * r.assistedKgPerRep, gym));
+  const kg = Math.min(step, roundToGym(kind, set.weightKg * (1 - Math.min(short * r.percentPerRep, r.maxDownPercent) / 100), gym));
+  // Nothing lighter to pick up. On the Smith machine 0 is the empty bar.
+  return kg > 0 || kind === 'smith' ? kg : set.weightKg;
+}
+
+/** The weight for a set that was too light: about 4% per rep above the range, at least one step. */
+export function heavierFor(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, set: WorkSet): number {
+  const r = p.rules.loadChange;
+  const over = Math.max(0, set.reps - ex.reps.max);
+  const step = stepUp(p, ex, kind, set.weightKg, gym);
+  if (kind === 'assisted') return Math.min(step, roundToGym(kind, set.weightKg - over * r.assistedKgPerRep, gym));
+  return Math.max(step, roundToGym(kind, set.weightKg * (1 + Math.min(over * r.percentPerRep, r.maxUpPercent) / 100), gym));
 }
 
 export interface NextPlan {
   weightKg: number;
   increased: boolean;
-  /** A step lighter, because most sets last time were too heavy. */
+  /** Lighter, because the first set last time was too heavy. */
   lowered?: boolean;
+  /** Back to the usual weight after a session that was lighter on purpose. */
+  returned?: boolean;
   /** Last time's weight, when it changes. */
   from?: number;
   /** Target reps per working set (index 0 = set 1). */
@@ -163,16 +204,16 @@ export function planFromLastSession(p: Program, ex: Exercise, kind: LoadKind, gy
   if (last.length === 0) return null;
   const first = last[0] as WorkSet;
   const end = last[last.length - 1] as WorkSet;
-  if (readyToProgress(p, ex, lastWeek, last)) {
+  if (readyToProgress(p, ex, lastWeek, last, progressSlack(p, ex, kind, end.weightKg, gym))) {
     return { weightKg: stepUp(p, ex, kind, end.weightKg, gym), increased: true, from: end.weightKg, targetReps: Array(sets).fill(ex.reps.min) };
   }
   const target = phaseForWeek(p, lastWeek).rir.min;
   // Went lighter only because he got tired: start at the first set's weight again, it was fine.
   const wentLighter = kind === 'assisted' ? end.weightKg > first.weightKg : end.weightKg < first.weightKg;
   const base = wentLighter && !tooHeavy(ex, first, target) ? first.weightKg : end.weightKg;
-  const atBase = last.filter((s) => s.weightKg === base);
-  if (atBase.filter((s) => tooHeavy(ex, s, target)).length > atBase.length / 2) {
-    const down = stepDown(p, ex, kind, base, gym);
+  // Only the first set of the workout is fresh enough to judge. Later sets fall short because he is tired.
+  if (first.weightKg === base && tooHeavy(ex, first, target)) {
+    const down = lighterFor(p, ex, kind, gym, first, target);
     if (down !== base) return { weightKg: down, increased: false, lowered: true, from: base, targetReps: Array(sets).fill(ex.reps.min) };
   }
   // Keep the weight and aim for one more rep on each set (capped at the top of the range).
@@ -184,16 +225,30 @@ export function planFromLastSession(p: Program, ex: Exercise, kind: LoadKind, gy
   return { weightKg: base, increased: false, targetReps };
 }
 
-/** Week 1 weight finding (spec 3c): next set's weight from the set just done. */
-export function findNextSetWeight(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, last: WorkSet, targetRir: number): { weightKg: number; change: 'up' | 'down' | 'same' } {
-  if (last.reps >= ex.reps.max && last.rir >= 3) return { weightKg: stepUp(p, ex, kind, last.weightKg, gym), change: 'up' };
-  return lighterNextSet(p, ex, kind, gym, last, targetRir);
+export interface NextSet {
+  weightKg: number;
+  change: 'up' | 'down' | 'same';
 }
 
-/** A step lighter for the next set when this one was too heavy, else the same weight. */
-export function lighterNextSet(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, last: WorkSet, targetRir: number): { weightKg: number; change: 'down' | 'same' } {
-  const down = tooHeavy(ex, last, targetRir) ? stepDown(p, ex, kind, last.weightKg, gym) : last.weightKg;
-  return { weightKg: down, change: down === last.weightKg ? 'same' : 'down' };
+/**
+ * The next set's weight from the working sets done so far. The first set at a weight decides; after that the
+ * weight stays, because fewer reps later on is normal tiredness.
+ * up: 'finding' = no history yet, so an easy set at the top of the range goes up (spec 3c);
+ * 'normal' = only a first set above the range goes up; 'no' = a session that is light on purpose.
+ */
+export function nextSetWeight(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, done: WorkSet[], targetRir: number, up: 'finding' | 'normal' | 'no'): NextSet {
+  const last = done[done.length - 1] as WorkSet;
+  const same: NextSet = { weightKg: last.weightKg, change: 'same' };
+  if (done.findIndex((s) => s.weightKg === last.weightKg) !== done.length - 1) return same;
+  if (tooHeavy(ex, last, targetRir)) {
+    const kg = lighterFor(p, ex, kind, gym, last, targetRir);
+    return kg === last.weightKg ? same : { weightKg: kg, change: 'down' };
+  }
+  const easy = up === 'finding' && last.reps >= ex.reps.max && last.rir >= 3;
+  const over = up === 'normal' && done.length === 1 && last.reps > ex.reps.max && last.rir >= targetRir && last.reps - stepInReps(p, ex, kind, last.weightKg, gym) >= ex.reps.min;
+  if (!easy && !over) return same;
+  const kg = heavierFor(p, ex, kind, gym, last);
+  return kg === last.weightKg ? same : { weightKg: kg, change: 'up' };
 }
 
 // ---------- Stalls (spec 3d) ----------
@@ -222,8 +277,8 @@ export function isStalled(history: SessionPerf[], sessions: number, lowerIsBette
   return true;
 }
 
-export function dropWeight(p: Program, kind: LoadKind, kg: number, gym: GymSettings): number {
-  const factor = 1 - p.rules.stall.dropPercent / 100;
+export function dropWeight(p: Program, kind: LoadKind, kg: number, gym: GymSettings, percent = p.rules.stall.dropPercent): number {
+  const factor = 1 - percent / 100;
   // For assisted pull-ups "lighter" means more assistance.
   const target = kind === 'assisted' ? kg / factor : kg * factor;
   return roundToGym(kind, target, gym);

@@ -14,6 +14,7 @@ import {
   restAfter,
   restRemainingSec,
   restTotalSec,
+  weightText,
   type LoadKind,
   type Step,
 } from '../lib/engine';
@@ -36,6 +37,7 @@ import {
   goToExercise,
   logCurrentStep,
   setDrop,
+  setPractice,
   skipExercise,
   swapExercise,
   undoLastSet,
@@ -47,6 +49,9 @@ import {
   exerciseById,
   isExerciseDone,
   isSessionComplete,
+  painStreak,
+  practiceDue,
+  practiceResult,
   progressionHint,
   progressionSets,
   stalledNow,
@@ -167,6 +172,7 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
   // Correcting a set starts the next one from the corrected numbers.
   const stepKey = `${s.id}-${s.current}-${se.sets.map((x) => `${x.weightKg}x${x.reps}x${x.rir}`).join()}`;
   const shown = shownOf(se);
+  const askPractice = !se.practice && practiceDue(p, s, se, getSessions(), settings.practiceSkippedOn);
 
   return (
     <div class="w-screen">
@@ -190,12 +196,44 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
         {drop !== null && (
           <div class="cue-card" style="display:flex;flex-direction:column;gap:8px">
             <span>
-              <b>No progress for {p.rules.stall.sessions} sessions.</b> Check sleep and food first. If those are fine, drop about{' '}
-              {p.rules.stall.dropPercent}% and build back up.
+              <b>No progress for {p.rules.stall.sessions} sessions.</b> Check sleep and food first. If those are fine, go about{' '}
+              {p.rules.stall.dropPercent}% lighter today. Next time you go back to {weightText(se.kind, drop.returnKg)}, and that often gets you past it.
             </span>
             <button type="button" class="btn-outline" style="align-self:flex-start" onClick={() => setDrop(s, s.current, drop)}>
-              Drop {p.rules.stall.dropPercent}% (to {formatKg(drop)} kg)
+              Lighter today: {weightText(se.kind, drop.dropToKg)}
             </button>
+          </div>
+        )}
+
+        {noWorkYet && (se.easyFor === 'break' || se.easyFor === 'pain') && se.returnKg !== undefined && (
+          <div class="cue-card">
+            {se.easyFor === 'break' ? (
+              <>
+                <b>First time back.</b> A bit lighter, with half the sets. If it goes well, next time you are back at {weightText(se.kind, se.returnKg)}.
+              </>
+            ) : (
+              <>
+                <b>This hurt last time.</b> So today is a bit lighter, with half the sets. Stop if it hurts again.
+                {painStreak(c.history) > 1 && ' It has hurt more than once now: try a swap that does not hurt. If it goes on for a few weeks, see a doctor or physiotherapist.'}
+              </>
+            )}
+          </div>
+        )}
+
+        {askPractice && (
+          <div class="cue-card offer-card">
+            <span>
+              <b>Practice set (optional).</b> Learn what 2 reps left really feels like. Remember the rep where you think 2 are left, then keep going until you
+              can't do another one with good form.
+            </span>
+            <span class="tag-row">
+              <button type="button" class="btn-outline" onClick={() => setPractice(s, s.current, true)}>
+                Do it
+              </button>
+              <button type="button" class="btn-plain" onClick={() => updateSettings((x) => ({ ...x, practiceSkippedOn: s.date }))}>
+                Not today
+              </button>
+            </span>
           </div>
         )}
 
@@ -252,14 +290,17 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
   const ex = exerciseById(p, se.exerciseId);
   const shown = shownOf(se);
   const [weight, setWeight] = useState<number | null>(sug.weightKg);
-  const [weightText, setWeightText] = useState(sug.weightKg !== null ? formatKg(sug.weightKg) : '');
+  const [typed, setTyped] = useState(sug.weightKg !== null ? formatKg(sug.weightKg) : '');
   const [reps, setReps] = useState(sug.reps);
   const [rir, setRir] = useState<number | null>(null);
-  const needsRir = step.kind === 'work' || step.kind === 'extraRight';
+  // Practice set: he goes to the last rep, so nothing is left; he only says where 2 seemed left.
+  const practice = se.practice === true && step.kind === 'work' && step.set === step.of;
+  const [guess, setGuess] = useState(Math.max(1, sug.reps - 2));
+  const needsRir = !practice && (step.kind === 'work' || step.kind === 'extraRight');
 
   const changeWeight = (kg: number | null) => {
     setWeight(kg);
-    setWeightText(kg !== null ? formatKg(kg) : '');
+    setTyped(kg !== null ? formatKg(kg) : '');
   };
 
   // Done button text: what happens next.
@@ -279,6 +320,10 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
     unlockAudio();
     if (step.kind === 'bike') {
       logCurrentStep(s, {});
+      return;
+    }
+    if (practice) {
+      logCurrentStep(s, { weightKg: weight ?? 0, reps, rir: 0, guess: Math.min(guess, reps) });
       return;
     }
     logCurrentStep(s, { weightKg: weight ?? 0, reps, ...(needsRir && rir !== null ? { rir } : {}) });
@@ -306,7 +351,7 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
     <>
       <div class={`target-line${side ? ' with-side' : ''}`}>
         {side && <span class="side-chip">{side}</span>}
-        <span>{sug.target}</span>
+        <span>{practice ? 'Practice set: remember the rep where you think 2 are left, then go on until you can do no more with good form.' : sug.target}</span>
       </div>
       {se.kind === 'smith' && <div class="small muted">Smith machine: count only the plates, not the bar.</div>}
 
@@ -323,10 +368,10 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
                 inputMode="decimal"
                 aria-label={weightLabel(se.kind)}
                 placeholder="--"
-                value={weightText}
+                value={typed}
                 onInput={(e) => {
                   const t = (e.target as HTMLInputElement).value.replace(',', '.');
-                  setWeightText(t);
+                  setTyped(t);
                   const n = Number.parseFloat(t);
                   setWeight(Number.isFinite(n) && n >= 0 ? n : null);
                 }}
@@ -338,7 +383,7 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
           </div>
         </div>
         <div class="stepper">
-          <div class="stepper-label">Reps{ex.perLeg ? ' per leg' : ''}</div>
+          <div class="stepper-label">{practice ? 'Reps in total' : `Reps${ex.perLeg ? ' per leg' : ''}`}</div>
           <div class="stepper-row">
             <button type="button" class="step-btn" aria-label="Fewer reps" onClick={() => setReps(Math.max(0, reps - 1))}>
               −
@@ -358,6 +403,28 @@ function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercis
           </div>
         </div>
       </div>
+
+      {practice && (
+        <div class="stepper">
+          <div class="stepper-label">I thought 2 were left at rep</div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" aria-label="Earlier rep" onClick={() => setGuess(Math.max(1, Math.min(guess, reps) - 1))}>
+              −
+            </button>
+            <span class="stepper-value">
+              <span class="big-num">{Math.min(guess, reps)}</span>
+            </span>
+            <button type="button" class="step-btn" aria-label="Later rep" disabled={guess >= reps} onClick={() => setGuess(Math.min(reps, guess + 1))}>
+              +
+            </button>
+          </div>
+        </div>
+      )}
+      {practice && (
+        <button type="button" class="link-btn" onClick={() => setPractice(s, s.current, false)}>
+          Do a normal set instead
+        </button>
+      )}
 
       {needsRir && (
         <div>
@@ -417,7 +484,7 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
 
   const worked = s.exercises[rest.exercise] as SessionExercise;
   const workedEx = exerciseById(p, worked.exerciseId);
-  const hint = progressionHint(contextFor(s, rest.exercise, settings));
+  const hint = [practiceResult(worked.sets[worked.sets.length - 1]), progressionHint(contextFor(s, rest.exercise, settings))].filter(Boolean).join(' ');
   const nextSe = s.exercises[s.current] as SessionExercise;
   const nextStep = currentStep(nextSe);
   const nextEx = exerciseById(p, nextSe.exerciseId);
@@ -531,6 +598,12 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
 
 function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
   const [pain, setPain] = useState<boolean | null>(null);
+  const [hurt, setHurt] = useState<number[]>([]);
+  const [unsure, setUnsure] = useState(false);
+  const toggleHurt = (i: number) => {
+    setUnsure(false);
+    setHurt(hurt.includes(i) ? hurt.filter((x) => x !== i) : [...hurt, i]);
+  };
   const [fixing, setFixing] = useState<number | null>(null);
   const [edit, setEdit] = useState<EditTarget | null>(null);
   const now = useNow(true, 1000);
@@ -538,8 +611,9 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
   const skipped = s.exercises.filter((e) => e.skipped && e.sets.length < e.steps.length);
 
   const finish = () => {
-    finishWorkout(s, pain === true);
-    if (pain) updateSettings((x) => ({ ...x, jointPainDate: s.date }));
+    finishWorkout(s, pain === true, pain ? hurt : []);
+    // Only when he can't say which exercise: then the whole week can be lighter.
+    if (pain && hurt.length === 0) updateSettings((x) => ({ ...x, jointPainDate: s.date }));
     location.hash = '#/today';
     toast('Workout saved.');
   };
@@ -577,7 +651,10 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
             return (
               <div class="card small">
                 <b>{shownOf(e).name}</b>
-                <div class="sub">{progressionHint(contextFor(s, i, settings))}</div>
+                <div class="sub">
+                  {practiceResult(e.sets.find((x) => x.guess !== undefined))}{' '}
+                  {pain && hurt.includes(i) ? 'Next time: a bit lighter, with half the sets, because it hurt.' : progressionHint(contextFor(s, i, settings))}
+                </div>
                 <button type="button" class="link-btn" aria-expanded={fixing === i} onClick={() => setFixing(fixing === i ? null : i)}>
                   Change sets
                 </button>
@@ -607,11 +684,43 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
               Yes
             </button>
           </div>
-          {pain && <div class="small warning-text" style="margin-top:6px">The app will offer a lighter week. Sharp pain, or pain at the old fracture sites: see a doctor or physiotherapist.</div>}
+          {pain && (
+            <div style="margin-top:10px">
+              <div class="small" style="font-weight:600;margin-bottom:6px">
+                Which exercises hurt?
+              </div>
+              <div class="pick-list">
+                {s.exercises.map((e, i) =>
+                  e.sets.some((x) => x.kind !== 'bike') ? (
+                    <button type="button" class={`pick${hurt.includes(i) ? ' on' : ''}`} aria-pressed={hurt.includes(i)} onClick={() => toggleHurt(i)}>
+                      <span>{shownOf(e).name}</span>
+                      {hurt.includes(i) && <IconCheck size={16} />}
+                    </button>
+                  ) : null,
+                )}
+                <button
+                  type="button"
+                  class={`pick${unsure ? ' on' : ''}`}
+                  aria-pressed={unsure}
+                  onClick={() => {
+                    setHurt([]);
+                    setUnsure(!unsure);
+                  }}
+                >
+                  <span>Not sure, or none of these</span>
+                  {unsure && <IconCheck size={16} />}
+                </button>
+              </div>
+              <div class="small sub" style="margin-top:6px">
+                {unsure ? 'The app will offer a lighter week.' : 'Only these get lighter next time. The rest stays as planned.'}
+              </div>
+              <div class="small warning-text" style="margin-top:4px">Sharp pain, or pain at the old fracture sites: see a doctor or physiotherapist.</div>
+            </div>
+          )}
         </div>
 
         <div class="w-action">
-          <button type="button" class="btn-grad" disabled={pain === null} onClick={finish}>
+          <button type="button" class="btn-grad" disabled={pain === null || (pain && !unsure && hurt.length === 0)} onClick={finish}>
             Finish workout
           </button>
         </div>

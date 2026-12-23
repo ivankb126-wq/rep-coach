@@ -1,32 +1,35 @@
 // Workout sessions: what is stored, and the per-step suggestions built from history. Pure logic.
-import type { ISODate } from './dates';
+import { daysBetween, type ISODate } from './dates';
 import {
   buildSteps,
   dropWeight,
-  findNextSetWeight,
   formatClock,
   historyKey,
   isStalled,
-  lighterNextSet,
   loadKind,
+  nextSetWeight,
   planFromLastSession,
+  progressSlack,
+  readyToProgress,
   restAfter,
   restSecFor,
   roundToGym,
   stepDown,
   stepUp,
+  tooHeavy,
   warmupWeight,
   weightText,
   workingSets,
   type GymSettings,
   type LoadKind,
   type NextPlan,
+  type NextSet,
   type RestTimer,
   type SessionPerf,
   type Step,
   type WorkSet,
 } from './engine';
-import { phaseForWeek } from './program';
+import { lastSetToFailureAllowed, phaseForWeek } from './program';
 import type { Exercise, Program, WorkoutKey } from './types';
 
 export interface LoggedSet {
@@ -36,8 +39,13 @@ export interface LoggedSet {
   weightKg?: number;
   reps?: number;
   rir?: number;
+  /** Practice set: the rep at which he thought 2 were left. `reps` is where he really stopped. */
+  guess?: number;
   at: number;
 }
+
+/** Why an exercise is lighter on purpose today: first time after a break, it hurt last time, or it was stuck. */
+export type EasyReason = 'break' | 'pain' | 'stall';
 
 export interface SessionExercise {
   exerciseId: string;
@@ -49,8 +57,14 @@ export interface SessionExercise {
   steps: Step[];
   sets: LoggedSet[];
   skipped?: boolean;
-  /** Weight after "Drop 10%" for this session. */
+  /** Lighter on purpose for this session: the weight, why, and the weight to go back to. */
   dropToKg?: number;
+  easyFor?: EasyReason;
+  returnKg?: number;
+  /** This exercise hurt (marked when finishing the workout). */
+  pain?: boolean;
+  /** He chose to do the last set as a practice set. */
+  practice?: boolean;
   /** Swapped for today (machine busy): the swap's dataset id. Its history is kept apart. */
   swapId?: string;
 }
@@ -84,18 +98,26 @@ export interface StartOptions {
   lighter: boolean;
   gym: GymSettings;
   rest: { compound: number | null; isolation: number | null };
+  /** Earlier workouts, to start lighter after a break or after pain. */
+  sessions?: WorkoutSession[];
 }
+
+/** Half the sets: a lighter week, the first time back after a break, or an exercise that hurt. */
+export const halfSets = (s: { lighter: boolean }, se: SessionExercise) => s.lighter || se.easyFor === 'break' || se.easyFor === 'pain';
 
 export function newSession(p: Program, workout: WorkoutKey, date: ISODate, week: number, o: StartOptions, now: number, id: string): WorkoutSession {
   const exercises = p.workouts[workout].exercises.map((ex, i): SessionExercise => {
     const kind = loadKind(ex, o.gym);
+    const key = historyKey(ex, kind);
+    const easy = o.sessions ? easierFor(p, ex, kind, key, o.gym, o.sessions, date, week) : null;
     return {
       exerciseId: ex.id,
-      key: historyKey(ex, kind),
+      key,
       kind,
       restSec: restSecFor(ex, o.rest),
-      steps: buildSteps(p, ex, week, { first: i === 0, extraRightArm: o.extraRightArm, lighter: o.lighter }),
+      steps: buildSteps(p, ex, week, { first: i === 0, extraRightArm: o.extraRightArm, lighter: o.lighter || easy !== null }),
       sets: [],
+      ...(easy ? { easyFor: easy.reason, dropToKg: easy.dropToKg, returnKg: easy.returnKg } : {}),
     };
   });
   return { id, date, workout, week, lighter: o.lighter, startedAt: now, current: 0, exercises };
@@ -189,6 +211,9 @@ export interface ExerciseHistory {
   week: number;
   sets: WorkSet[];
   leftSets: WorkSet[];
+  easyFor?: EasyReason;
+  returnKg?: number;
+  pain?: boolean;
 }
 
 /** Finished sessions with at least one working set for this key, oldest first. */
@@ -204,7 +229,16 @@ export function historyFor(sessions: WorkoutSession[], key: string, beforeId?: s
       const leftSets = se.sets
         .filter((x) => x.kind === 'work' && x.side === 'left' && x.weightKg !== undefined && x.reps !== undefined)
         .map((x) => ({ weightKg: x.weightKg as number, reps: x.reps as number, rir: x.rir ?? 3 }));
-      return [{ date: s.date, week: s.week, sets, leftSets }];
+      return [
+        {
+          date: s.date,
+          week: s.week,
+          sets,
+          leftSets,
+          ...(se.easyFor && se.returnKg !== undefined ? { easyFor: se.easyFor, returnKg: se.returnKg } : {}),
+          ...(se.pain ? { pain: true } : {}),
+        },
+      ];
     });
 }
 
@@ -225,10 +259,109 @@ export function bestSet(h: ExerciseHistory, kind: LoadKind): WorkSet {
 export function planForNext(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, history: ExerciseHistory[], week: number, lighter: boolean): NextPlan | null {
   const last = history[history.length - 1];
   if (!last) return null;
+  const back = returnPlan(p, ex, kind, gym, history, workingSets(p, ex, week, lighter));
+  if (back) return back;
   const plan = planFromLastSession(p, ex, kind, gym, last.week, last.sets, workingSets(p, ex, week, lighter));
   if (!lighter || !plan?.increased) return plan;
   // A lighter week keeps the same weights. The step up comes after it.
   return { weightKg: (last.sets[last.sets.length - 1] as WorkSet).weightKg, increased: false, targetReps: plan.targetReps.map(() => ex.reps.max) };
+}
+
+/**
+ * After a session that was lighter on purpose and went fine: back to the usual weight. After pain only one
+ * drop is undone, so he does not jump back to the full weight after several lighter sessions.
+ */
+function returnPlan(p: Program, ex: Exercise, kind: LoadKind, gym: GymSettings, history: ExerciseHistory[], sets: number): NextPlan | null {
+  const last = history[history.length - 1] as ExerciseHistory;
+  const first = last.sets[0] as WorkSet;
+  const to = last.returnKg;
+  if (to === undefined || last.pain || tooHeavy(ex, first, phaseForWeek(p, last.week).rir.min)) return null;
+  const lighterThan = (a: number, b: number) => (kind === 'assisted' ? a > b : a < b);
+  if (!lighterThan(first.weightKg, to)) return null;
+  let kg = to;
+  if (last.easyFor === 'pain') {
+    const factor = 1 - p.rules.stall.dropPercent / 100;
+    const undone = roundToGym(kind, kind === 'assisted' ? first.weightKg * factor : first.weightKg / factor, gym);
+    kg = lighterThan(first.weightKg, undone) ? undone : stepUp(p, ex, kind, first.weightKg, gym);
+    if (lighterThan(to, kg)) kg = to;
+  }
+  const before = [...history].reverse().find((h) => h.sets[0]?.weightKg === kg);
+  const targetReps = Array.from({ length: sets }, (_, i) => {
+    const prev = before?.sets[i] ?? before?.sets[before.sets.length - 1];
+    return Math.min(ex.reps.max, Math.max(ex.reps.min, prev ? prev.reps + 1 : ex.reps.min));
+  });
+  return { weightKg: kg, increased: false, returned: true, from: first.weightKg, targetReps };
+}
+
+/** About 10% lighter. With small weights that rounds back to the same weight: then one step, if there is one. */
+function dropFrom(p: Program, ex: Exercise, kind: LoadKind, kg: number, gym: GymSettings, percent: number): number | null {
+  const drop = dropWeight(p, kind, kg, gym, percent);
+  if (kind === 'assisted' ? drop > kg : drop < kg) return drop;
+  const step = stepDown(p, ex, kind, kg, gym);
+  return step !== kg && step > 0 ? step : null;
+}
+
+/** The longest gap without a finished gym workout between two dates, in days. */
+export function longestGap(sessions: WorkoutSession[], from: ISODate, to: ISODate): number {
+  const dates = sessions.filter((s) => s.finishedAt !== undefined && s.date > from && s.date < to).map((s) => s.date);
+  const all = [from, ...dates.sort(), to];
+  return Math.max(...all.slice(1).map((d, i) => daysBetween(all[i] as ISODate, d)));
+}
+
+export interface Easier {
+  reason: 'break' | 'pain';
+  dropToKg: number;
+  returnKg: number;
+  /** Days without a gym workout, for a break. */
+  days: number;
+}
+
+/** Lighter with half the sets: it hurt last time, or this is the first time since a break of 2 weeks or more. */
+export function easierFor(p: Program, ex: Exercise, kind: LoadKind, key: string, gym: GymSettings, sessions: WorkoutSession[], date: ISODate, week: number): Easier | null {
+  const h = historyFor(sessions, key);
+  const last = h[h.length - 1];
+  if (!last) return null;
+  const days = longestGap(sessions, last.date, date);
+  if (last.pain) {
+    const used = (last.sets[0] as WorkSet).weightKg;
+    return { reason: 'pain', dropToKg: dropFrom(p, ex, kind, used, gym, p.rules.stall.dropPercent) ?? used, returnKg: last.returnKg ?? used, days };
+  }
+  if (days < p.rules.break.days) return null;
+  const plan = planForNext(p, ex, kind, gym, h, week, false) as NextPlan;
+  // The step up he earned before the break can wait until he is back.
+  const usual = plan.increased ? (plan.from as number) : plan.weightKg;
+  return { reason: 'break', dropToKg: dropFrom(p, ex, kind, usual, gym, p.rules.break.dropPercent) ?? usual, returnKg: usual, days };
+}
+
+/** How many times in a row this exercise hurt. */
+export function painStreak(history: ExerciseHistory[]): number {
+  let n = 0;
+  for (let i = history.length - 1; i >= 0 && history[i]?.pain; i--) n++;
+  return n;
+}
+
+// ---------- Practice set ----------
+
+/** Machine exercises that are safe to take to the last rep: small, both sides, not in a session that is light on purpose. */
+export function practiceDue(p: Program, s: WorkoutSession, se: SessionExercise, sessions: WorkoutSession[], skippedOn: ISODate | null): boolean {
+  const ex = exerciseById(p, se.exerciseId);
+  const step = currentStep(se);
+  if (step?.kind !== 'work' || step.set !== step.of || step.of < 2) return false;
+  if (se.kind !== 'machine' || ex.side !== 'both' || !lastSetToFailureAllowed(p, ex, s.week)) return false;
+  if (halfSets(s, se) || se.easyFor || s.exercises.some((e) => e !== se && (e.practice || e.sets.some((x) => x.guess !== undefined)))) return false;
+  if (skippedOn !== null && daysBetween(skippedOn, s.date) < 7) return false;
+  const done = sessions.filter((x) => x.id !== s.id && x.exercises.some((e) => e.sets.some((y) => y.guess !== undefined))).map((x) => x.date);
+  return done.every((d) => daysBetween(d, s.date) >= p.rules.practiceEveryDays);
+}
+
+/** What the practice set showed: how many reps were really left when he thought 2 were. */
+export function practiceResult(set: LoggedSet | undefined): string | null {
+  if (set?.guess === undefined || set.reps === undefined) return null;
+  const left = Math.max(0, set.reps - set.guess);
+  const said = `Practice set: you thought 2 were left, and there ${left === 1 ? 'was' : 'were'} ${left}.`;
+  if (left >= 1 && left <= 3) return `${said} Well judged, so trust that feeling.`;
+  if (left > 3) return `${said} When it feels like 2 left, you can usually do ${left - 2} more.`;
+  return `${said} When it feels like 2 left, you are already at your limit, so stop a little earlier.`;
 }
 
 // ---------- Suggestions for the step on screen ----------
@@ -250,7 +383,7 @@ export interface SuggestContext {
   week: number;
   gym: GymSettings;
   history: ExerciseHistory[];
-  /** Lighter week: half the sets. */
+  /** Half the sets: a lighter week, or this exercise is lighter on purpose. */
   lighter: boolean;
 }
 
@@ -260,12 +393,23 @@ function rirText(p: Program, week: number): string {
 }
 
 const targetRir = (c: SuggestContext) => phaseForWeek(c.p, c.week).rir.min;
-const asWorkSet = (s: LoggedSet): WorkSet => ({ weightKg: s.weightKg ?? 0, reps: s.reps ?? 0, rir: s.rir ?? 3 });
 
 function lastLogged(se: SessionExercise, pred: (s: LoggedSet) => boolean): LoggedSet | undefined {
   for (let i = se.sets.length - 1; i >= 0; i--) if (pred(se.sets[i] as LoggedSet)) return se.sets[i];
   return undefined;
 }
+
+/** The next working set's weight, from the sets done so far in this session. */
+function nextFrom(c: SuggestContext, done: WorkSet[]): NextSet {
+  const up = c.history.length === 0 ? 'finding' : c.lighter || c.se.dropToKg !== undefined ? 'no' : 'normal';
+  return nextSetWeight(c.p, c.ex, c.se.kind, c.gym, done, targetRir(c), up);
+}
+
+const EASY_TEXT: Record<EasyReason, string> = {
+  break: ' Lighter on purpose: your first time back.',
+  pain: ' Lighter on purpose: it hurt last time.',
+  stall: ' Lighter on purpose today.',
+};
 
 /** The working weight planned for this session (before any sets). */
 export function plannedWorkingWeight(c: SuggestContext): number | null {
@@ -307,29 +451,32 @@ export function suggestFor(c: SuggestContext, step: Step): StepSuggestion {
   }
 
   // Working set (both sides, or the right arm).
-  const prevWork = lastLogged(se, (s) => s.kind === 'work' && s.side !== 'left');
+  const done = progressionSets(se);
+  const next = done.length ? nextFrom(c, done) : null;
   const base = `Target ${range} reps, ${rirText(p, c.week)} in reserve.`;
   if (!finding) {
     const plan = planForNext(p, ex, se.kind, c.gym, c.history, c.week, c.lighter);
     const lastH = c.history[c.history.length - 1];
     const lastReps = lastH?.sets[step.set - 1]?.reps ?? lastH?.sets[lastH.sets.length - 1]?.reps;
-    const next = prevWork?.weightKg !== undefined && prevWork.reps !== undefined ? lighterNextSet(p, ex, se.kind, c.gym, asWorkSet(prevWork), targetRir(c)) : null;
     const weight = next?.weightKg ?? se.dropToKg ?? plan?.weightKg ?? null;
-    const reps = se.dropToKg !== undefined || next?.change === 'down' ? ex.reps.min : (plan?.targetReps[step.set - 1] ?? ex.reps.min);
+    const changed = next !== null && next.change !== 'same';
+    const reps = se.dropToKg !== undefined || changed ? ex.reps.min : (plan?.targetReps[step.set - 1] ?? ex.reps.min);
     let lastText = '';
     if (next?.change === 'down') lastText = ' A bit lighter, so you stay in the rep range.';
-    else if (se.dropToKg !== undefined) lastText = '';
-    else if (plan?.increased || plan?.lowered) {
-      if (!prevWork && plan.from !== undefined) {
+    else if (next?.change === 'up') lastText = ' A bit heavier: the last set was above the range.';
+    else if (se.dropToKg !== undefined) lastText = se.easyFor && !next ? EASY_TEXT[se.easyFor] : '';
+    else if (plan?.increased || plan?.lowered || plan?.returned) {
+      if (!next && plan.from !== undefined) {
         const from = weightText(se.kind, plan.from);
-        lastText = plan.increased ? ` Up from ${from}: every set hit ${ex.reps.max} reps.` : ` Down from ${from}: last time was too heavy.`;
+        if (plan.increased) lastText = ` Up from ${from}: you reached ${ex.reps.max} reps.`;
+        else lastText = plan.lowered ? ` Down from ${from}: last time was too heavy.` : ` Back up from ${from}, after the lighter day.`;
       }
     } else if (lastReps !== undefined) lastText = ` Last time: ${lastReps} reps.`;
     return { weightKg: weight, reps, target: base + lastText, finding };
   }
-  if (prevWork && prevWork.weightKg !== undefined && prevWork.reps !== undefined) {
-    const next = findNextSetWeight(p, ex, se.kind, c.gym, asWorkSet(prevWork), targetRir(c));
-    return { weightKg: next.weightKg, reps: Math.min(ex.reps.max, Math.max(ex.reps.min, prevWork.reps)), target: base, finding };
+  if (next) {
+    const prev = done[done.length - 1] as WorkSet;
+    return { weightKg: next.weightKg, reps: Math.min(ex.reps.max, Math.max(ex.reps.min, prev.reps)), target: base, finding };
   }
   // First working set ever: start from the last warm-up (75%) if there was one, else a light guess.
   const warm = lastLogged(se, (s) => s.kind === 'warmup');
@@ -348,36 +495,50 @@ export function progressionHint(c: SuggestContext): string | null {
   const n = workingSets(p, ex, c.week, c.lighter);
   const workStepsLeft = se.steps.slice(se.sets.length).some((s) => s.kind === 'work');
   const arm = ex.side === 'oneArm' ? ' with the right arm' : '';
-  const up = stepUp(p, ex, se.kind, last.weightKg, c.gym);
-  if (c.history.length === 0 && workStepsLeft) {
-    const next = findNextSetWeight(p, ex, se.kind, c.gym, last, targetRir(c));
-    if (next.change === 'up') return `That looked easy: try ${weightText(se.kind, next.weightKg)} on the next set.`;
-    if (next.change === 'down') return `${last.reps < ex.reps.min ? 'Below the range' : 'Too close to your limit'}: go down to ${weightText(se.kind, next.weightKg)} on the next set.`;
-    if (last.rir < targetRir(c)) return `Stay at ${weightText(se.kind, next.weightKg)}, but stop with about ${targetRir(c)} reps left.`;
-    return `Good weight: stay at ${weightText(se.kind, next.weightKg)}.`;
-  }
+  const target = targetRir(c);
+  const finding = c.history.length === 0;
+
   if (!workStepsLeft) {
-    const plan = planFromLastSession(p, ex, se.kind, c.gym, c.week, done, n);
+    const now: ExerciseHistory = { date: '', week: c.week, sets: done, leftSets: [], ...(se.easyFor && se.returnKg !== undefined ? { easyFor: se.easyFor, returnKg: se.returnKg } : {}) };
+    const plan = planForNext(p, ex, se.kind, c.gym, [...c.history, now], c.week, false);
     if (!plan) return null;
     const kg = weightText(se.kind, plan.weightKg);
-    if (plan.increased) return `Every set hit ${ex.reps.max} reps${arm}. Next time: ${kg}.`;
+    if (plan.returned) return `Next time: back up to ${kg}.`;
+    if (plan.increased && done.every((s) => s.reps >= ex.reps.max)) return done.length > 1 ? `Every set hit ${ex.reps.max} reps${arm}. Next time: ${kg}.` : `You hit ${ex.reps.max} reps${arm}. Next time: ${kg}.`;
+    if (plan.increased) return `The first set hit ${ex.reps.max} reps${arm} and the others were within one. Next time: ${kg}.`;
     if (plan.lowered) return `That was heavy. Next time: go down to ${kg} and build up from there.`;
-    if (done.every((s) => s.reps >= ex.reps.max)) return `Next time: stay at ${kg} and finish each set with about ${targetRir(c)} left.`;
+    if (done.every((s) => s.reps >= ex.reps.max)) return `Next time: stay at ${kg} and finish each set with about ${target} left.`;
     return `Next time: stay at ${kg} and aim for one more rep.`;
   }
-  const easier = lighterNextSet(p, ex, se.kind, c.gym, last, targetRir(c));
-  if (easier.change === 'down') return `Too heavy today: go down to ${weightText(se.kind, easier.weightKg)} on the next set, so you stay in the rep range.`;
-  return `Get ${ex.reps.max} reps on all ${n} sets${arm} and next time is ${weightText(se.kind, up)}.`;
+  const next = nextFrom(c, done);
+  const kg = weightText(se.kind, next.weightKg);
+  const onlyTired = next.change === 'same' && done.length > 1 && tooHeavy(ex, last, target);
+  if (onlyTired) return `Fewer reps now is normal tiredness. Stay at ${kg}.`;
+  if (finding) {
+    if (next.change === 'up') return `That looked easy: try ${kg} on the next set.`;
+    if (next.change === 'down') return `${last.reps < ex.reps.min ? 'Below the range' : 'Too close to your limit'}: go down to ${kg} on the next set.`;
+    if (last.rir < target) return `Stay at ${kg}, but stop with about ${target} reps left.`;
+    return `Good weight: stay at ${kg}.`;
+  }
+  if (next.change === 'down') return `Too heavy today: go down to ${kg} on the next set, so you stay in the rep range.`;
+  if (next.change === 'up') return `That was light: go up to ${kg} on the next set.`;
+  if (se.easyFor) return `Easy on purpose today. Stay at ${kg}.`;
+  const up = weightText(se.kind, stepUp(p, ex, se.kind, last.weightKg, c.gym));
+  const slack = progressSlack(p, ex, se.kind, last.weightKg, c.gym);
+  const top = ex.reps.max;
+  // Still possible today, or the rule for a next time.
+  if (readyToProgress(p, ex, c.week, done, slack)) {
+    return slack ? `The first set hit ${top}. Get at least ${top - slack} on the others${arm} and next time is ${up}.` : `Get ${top} reps on all ${n} sets${arm} and next time is ${up}.`;
+  }
+  return `Next step up is ${up}: ${slack ? `once the first set hits ${top} reps and the others at least ${top - slack}` : `once all ${n} sets hit ${top} reps`}${arm}.`;
 }
 
-export function dropSuggestion(c: SuggestContext): number | null {
+/** What to do about a stall: one session about 10% lighter, then back to the same weight. */
+export function dropSuggestion(c: SuggestContext): { dropToKg: number; returnKg: number } | null {
   const w = plannedWorkingWeight(c);
   if (w === null) return null;
-  const drop = dropWeight(c.p, c.se.kind, w, c.gym);
-  if (drop !== w) return drop;
-  // With small weights 10% rounds back to the same weight: go one step lighter, if there is one.
-  const step = stepDown(c.p, c.ex, c.se.kind, w, c.gym);
-  return step !== w && step > 0 ? step : null;
+  const drop = dropFrom(c.p, c.ex, c.se.kind, w, c.gym, c.p.rules.stall.dropPercent);
+  return drop === null ? null : { dropToKg: drop, returnKg: w };
 }
 
 /** Label for a step in the set list and on the rest screen. */

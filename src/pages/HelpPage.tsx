@@ -98,7 +98,7 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
           <li>When rest is over, the screen says it is time for the next set.</li>
         </ol>
         <p>
-          <b>Which weight next time?</b> Reach the top of the rep range on every set and the app adds weight. Until then, keep the weight and add reps.
+          <b>Which weight next time?</b> Reach the top of the rep range and the app adds weight. Until then, keep the weight and add reps.
         </p>
         <p>
           <b>First time with an exercise:</b> start light. The app helps you find the right weight in week 1.
@@ -110,7 +110,33 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
 
       <Topic title="How the app picks your weight">
         <p>After each set you say how many more reps you could have done. That number (reps in reserve) decides the next weight.</p>
-        <p>All sets at the top of the range, with enough left: next time a step heavier. Most sets too hard for the range: a step lighter. Anything else: the same weight, one more rep.</p>
+        <ul>
+          <li>
+            <b>Your first set decides.</b> If it was too heavy, the app goes lighter: about {p.rules.loadChange.percentPerRep}% for every rep you were short. Fewer reps on later
+            sets is normal tiredness, so the weight stays.
+          </li>
+          <li>
+            <b>Going up:</b> on bars and machines, the first set reaches the top of the range and the others are at most one rep short. With dumbbells, and where the next step
+            is big for you, every set has to reach the top.
+          </li>
+          <li>
+            <b>Stuck for {p.rules.stall.sessions} sessions:</b> one session about {p.rules.stall.dropPercent}% lighter, then back to the same weight.
+          </li>
+          <li>
+            <b>{p.rules.break.days / 7} weeks or more without the gym:</b> the first time back is about {p.rules.break.dropPercent}% lighter with half the sets. After that you
+            are back at your old weights.
+          </li>
+        </ul>
+      </Topic>
+
+      <Topic title="Tired week, or practice sets">
+        <p>
+          Before the first workout of a new week, Today asks how last week was. If {p.rules.weeklyCheck.yesForLighter} or more things were off, it offers a lighter week.
+        </p>
+        <p>
+          About once a month you can do a practice set on a leg or calf machine: you say when you think 2 reps are left, then you go on until you can't do another
+          one. It shows how well you judge your effort.
+        </p>
       </Topic>
 
       <Topic title="Missed a workout, or made a mistake">
@@ -130,6 +156,7 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
         <p>
           Tired muscles are normal. Sharp pain, or pain where your arm was broken, is not: stop that exercise and see a doctor or physiotherapist.
         </p>
+        <p>When you finish a workout you can mark which exercises hurt. Only those get lighter next time: a bit less weight and half the sets.</p>
       </Topic>
 
       <Topic title="Water">

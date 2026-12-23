@@ -2432,3 +2432,31 @@ a.log-summary {
   flex: 1 1 100%;
   color: var(--ink);
 }
+
+/* ---------- Pick one or more (what hurt, how the week was) ---------- */
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+.pick.on {
+  background: var(--soft-bg);
+  color: var(--soft-ink);
+  border-color: var(--soft-ink);
+}

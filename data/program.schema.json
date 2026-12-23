@@ -99,7 +99,7 @@
     "rules": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["increments", "stall", "lighterWeekSetsFactor", "estimate"],
+      "required": ["increments", "stall", "loadChange", "break", "weeklyCheck", "practiceEveryDays", "lighterWeekSetsFactor", "estimate"],
       "properties": {
         "increments": {
           "type": "object",
@@ -122,6 +122,33 @@
             "lighterWeekExercises": { "type": "integer", "minimum": 1 }
           }
         },
+        "loadChange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["percentPerRep", "maxDownPercent", "maxUpPercent", "assistedKgPerRep"],
+          "properties": {
+            "percentPerRep": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "maxDownPercent": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+            "maxUpPercent": { "type": "number", "exclusiveMinimum": 0, "maximum": 40 },
+            "assistedKgPerRep": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "break": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["days", "dropPercent"],
+          "properties": {
+            "days": { "type": "integer", "minimum": 7 },
+            "dropPercent": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 }
+          }
+        },
+        "weeklyCheck": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["yesForLighter"],
+          "properties": { "yesForLighter": { "type": "integer", "minimum": 1, "maximum": 5 } }
+        },
+        "practiceEveryDays": { "type": "integer", "minimum": 7 },
         "lighterWeekSetsFactor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "estimate": {
           "type": "object",

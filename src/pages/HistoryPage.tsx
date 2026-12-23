@@ -100,7 +100,7 @@ function PastWorkout({ s, settings }: { s: WorkoutSession; settings: AppSettings
             </span>
           )}
         </div>
-        {s.jointPain && <div class="small warning-text" style="margin-top:6px">You marked joint pain that day.</div>}
+        {s.jointPain && <div class="small warning-text" style="margin-top:6px">You marked joint pain that day{s.exercises.some((e) => e.pain) ? `: ${s.exercises.filter((e) => e.pain).map((e) => shownOf(e).name).join(', ')}` : ''}.</div>}
       </div>
       <div class="ex-list">
         {s.exercises.map((e, i) => {

@@ -15,6 +15,8 @@ interface Props {
   week: number;
   extraRightArm: boolean;
   lighter?: boolean;
+  /** Lighter today only for this exercise. */
+  easy?: 'break' | 'pain';
 }
 
 export const RIGHT_ARM_SAFETY =
@@ -50,8 +52,9 @@ function lastInfo(p: Program, ex: Exercise): { best: string; stalled: boolean } 
   return { best: `${w} × ${b.reps}`, stalled: stalledNow(p, h, kind) };
 }
 
-export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter = false }: Props) {
+export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter: lighterWeek = false, easy }: Props) {
   const [open, setOpen] = useState(false);
+  const lighter = lighterWeek || easy !== undefined;
   const info = lastInfo(p, ex);
   const phase = phaseForWeek(p, week);
   const failureOk = lastSetToFailureAllowed(p, ex, week);
@@ -66,6 +69,11 @@ export function ExerciseRow({ p, ex, n, week, extraRightArm, lighter = false }: 
           <span class="ex-plan" style="display:block">
             {planLine(p, ex, week, extraRightArm, lighter)}
           </span>
+          {easy === 'pain' && (
+            <span class="warning-text" style="display:block;font-size:12px">
+              Lighter today: it hurt last time
+            </span>
+          )}
         </span>
         <span class="ex-last" style={info.best === 'New' ? undefined : { color: 'var(--ink)' }}>
           {info.best}

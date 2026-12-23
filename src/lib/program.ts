@@ -49,14 +49,16 @@ export interface WorkoutSummary {
 /**
  * Session estimate (spec 3h): warm-up (bike + warm-up sets) plus, per exercise, a short setup and
  * sets x (work + rest). One-arm and per-leg sets count the work twice, because each side is done
- * separately. The extra right-arm set adds one set of work and rest.
+ * separately. The extra right-arm set adds one set of work and rest. `easyIds`: exercises that are
+ * lighter today on their own (half the sets).
  */
-export function summarizeWorkout(p: Program, workout: Workout, week: number, extraRightArm: boolean, lighter = false): WorkoutSummary {
+export function summarizeWorkout(p: Program, workout: Workout, week: number, extraRightArm: boolean, lighterWeek = false, easyIds: string[] = []): WorkoutSummary {
   const e = p.rules.estimate;
   let sec = p.warmup.bikeMin * 60 + p.warmup.sets.length * (e.workSec + e.warmupRestSec);
   let hardSets = 0;
   let extraRightArmSets = 0;
   for (const ex of workout.exercises) {
+    const lighter = lighterWeek || easyIds.includes(ex.id);
     const written = setsForWeek(p, ex, week);
     const sets = lighter ? Math.max(1, Math.round(written * p.rules.lighterWeekSetsFactor)) : written;
     const sides = ex.side === 'oneArm' || ex.perLeg ? 2 : 1;

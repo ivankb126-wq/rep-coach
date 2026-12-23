@@ -71,6 +71,10 @@
       "assistedKg": 5
     },
     "stall": { "sessions": 3, "dropPercent": 10, "lighterWeekExercises": 3 },
+    "loadChange": { "percentPerRep": 4, "maxDownPercent": 40, "maxUpPercent": 20, "assistedKgPerRep": 2.5 },
+    "break": { "days": 14, "dropPercent": 10 },
+    "weeklyCheck": { "yesForLighter": 2 },
+    "practiceEveryDays": 28,
     "lighterWeekSetsFactor": 0.5,
     "estimate": { "workSec": 45, "warmupRestSec": 60, "setupSec": 60 }
   },
@@ -444,6 +448,9 @@
     { "topic": "Timing", "study": "Schoenfeld et al. 2013", "finding": "Protein timing around training matters little" },
     { "topic": "Surplus", "study": "Iraki et al. 2019", "finding": "10-20% surplus, 0.25-0.5% body weight gain a week" },
     { "topic": "Surplus", "study": "Helms et al. 2023", "finding": "Bigger surpluses mainly added fat in trained lifters" },
+    { "topic": "Weights", "study": "Helms, Morgan and Valdez: The Muscle and Strength Pyramid, Training (3rd edition, 2025)", "finding": "Let the first set decide the weight, change it by about 4% per rep, lighten only what hurts" },
+    { "topic": "Weights", "study": "NSCA Essentials of Strength Training and Conditioning (5th edition)", "finding": "Strength holds for about 4 weeks without training and comes back fast" },
+    { "topic": "Effort", "study": "Helms et al. 2017", "finding": "Experienced lifters hit their target effort within about a third of a rep; beginners were not tested" },
     { "topic": "Creatine", "study": "ISSN position statement", "finding": "3-5 g a day keeps muscle stores elevated" },
     { "topic": "Sleep", "study": "Lamon et al. 2021", "finding": "One night without sleep cut muscle protein synthesis by 18%" },
     { "topic": "Hydration", "study": "ACSM position stand: Exercise and fluid replacement (2007)", "finding": "Start hydrated; avoid losing more than 2% of body weight; weigh before and after to learn your own needs", "url": "https://pubmed.ncbi.nlm.nih.gov/17277604/" }

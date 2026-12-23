@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
-import { DayContent, dayStats } from '../components/DayContent';
+import { DayContent, dayStats, type EasyMap } from '../components/DayContent';
+import { RecoveryCheck } from '../components/RecoveryCheck';
 import { IconCheck, IconChevronRight, IconDrop, IconGear, IconPlay } from '../components/icons';
 import { toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { exportBackup } from '../lib/backup';
 import { formatLong, todayISO, type ISODate } from '../lib/dates';
 import { dayTitle, phaseLabel } from '../lib/labels';
+import { historyKey, loadKind } from '../lib/engine';
 import { phaseForWeek, program as p } from '../lib/program';
 import { href } from '../lib/route';
 import { isGym, moveSession, programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
 import { activeSession, getSessions } from '../lib/sessions';
 import { updateSettings, type AppSettings } from '../lib/settings';
-import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer, missedWorkout } from '../lib/status';
+import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer, missedWorkout, recoveryCheckDue } from '../lib/status';
 import { feelText, type RunSession } from '../lib/run';
 import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
@@ -20,7 +22,7 @@ import { CheckCard, DailyLog, LogSummary, PantryReminder } from '../components/D
 import type { PlannedMeal } from '../lib/pantry';
 import { applyUpdate, isInstalled, isIPhone, useUpdateReady } from '../lib/pwa';
 import { sessionTitle } from '../lib/labels';
-import { setsText, workSetCount } from '../lib/workout';
+import { easierFor, setsText, workSetCount, type Easier } from '../lib/workout';
 import type { SessionKey, WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
 import type { WorkoutSession } from '../lib/workout';
@@ -68,19 +70,31 @@ export function TodayPage({
   const week = Math.min(Math.max(weekNumber(settings, selected), 1), p.weeks);
   const phase = phaseForWeek(p, week);
   const list = inProgram(selected) ? sessionsOn(settings, selected) : [];
-  const stats = inProgram(selected) ? dayStats(p, settings, selected, week) : null;
   const progress = Math.round(programProgress(p, settings, today) * 100);
   const isToday = selected === today;
   const active = activeSession(sessions);
   const gymToday = list.filter((k): k is WorkoutKey => k !== 'run');
   const nextGym = gymToday.find((k) => !isWorkoutDone(sessions, selected, k));
   const doneHere = finishedOn(sessions, selected);
+  // What the next workout will lighten by itself: after a break, or where it hurt.
+  const easier: [string, Easier][] =
+    isToday && status === 'during' && nextGym && !active
+      ? p.workouts[nextGym].exercises.flatMap((ex): [string, Easier][] => {
+          const kind = loadKind(ex, settings.gym);
+          const e = easierFor(p, ex, kind, historyKey(ex, kind), settings.gym, sessions, today, week);
+          return e ? [[ex.id, e]] : [];
+        })
+      : [];
+  const easy: EasyMap = Object.fromEntries(easier.map(([id, e]) => [id, e.reason]));
+  const breakDays = Math.max(0, ...easier.filter(([, e]) => e.reason === 'break').map(([, e]) => e.days));
+  const stats = inProgram(selected) ? dayStats(p, settings, selected, week, easy) : null;
   const hasRun = list.includes('run');
   const runDone = isRunDone(runs, selected);
   const runsHere = finishedRunsOn(runs, selected);
   const running = activeRun(runs);
   const drinkMore = gymToday.length > 0 && drinkMoreAdvice(sessions);
   const offer = status === 'during' ? lighterOffer(p, settings, sessions, today) : null;
+  const askWeek = status === 'during' && isToday && !active ? recoveryCheckDue(p, settings, sessions, today) : null;
   const missed = status === 'during' && !active ? missedWorkout(p, settings, sessions, today) : null;
   // Looking at a missed day: anything planned there and not done can come to today.
   const missedHere = status === 'during' && inProgram(selected) && selected < today ? list.filter((k) => (k === 'run' ? !runDone : !isWorkoutDone(sessions, selected, k))) : [];
@@ -217,12 +231,25 @@ export function TodayPage({
 
           {(isToday || status === 'before') && <PantryReminder planned={planned} settings={settings} today={today} />}
 
+          {breakDays > 0 && (
+            <div class="cue-card">
+              <b>Welcome back after {breakDays} days.</b> Today is about {p.rules.break.dropPercent}% lighter, with half the sets, so you are not too sore. If it goes well, you
+              are back at your old weights next time.
+            </div>
+          )}
+
+          {askWeek !== null && <RecoveryCheck week={askWeek} />}
+
           {offer && (
             <div class="cue-card offer-card">
               <span>
                 {offer.reason === 'pain' ? (
                   <>
                     <b>You marked joint pain.</b> A lighter week helps: half the sets, same weights.
+                  </>
+                ) : offer.reason === 'tired' ? (
+                  <>
+                    <b>Last week was tiring.</b> A lighter week helps you recover: half the sets, same weights. You keep your strength.
                   </>
                 ) : (
                   <>
@@ -314,7 +341,7 @@ export function TodayPage({
 
           {canLog && !restDay && <LogSummary date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 
-          <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} />
+          <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} easy={easy} />
 
           {canLog && restDay && <DailyLog date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 

@@ -166,7 +166,7 @@ describe('lighter weights', () => {
   it('Drop 10% always drops, also with small dumbbells', () => {
     const c = plan([[6, 8, 1]], false);
     const drop = dropSuggestion(c);
-    expect(drop).not.toBeNull();
-    expect(drop as number).toBeLessThan(6);
+    expect(drop?.returnKg).toBe(6);
+    expect(drop?.dropToKg).toBeLessThan(6);
   });
 });
