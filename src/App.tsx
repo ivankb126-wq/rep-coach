@@ -12,6 +12,7 @@ import { useRuns } from './lib/runs';
 import { RunPage } from './pages/RunPage';
 import { useDays, useMeasurements } from './lib/log';
 import { LogPage, ProgressPage } from './pages/ProgressPage';
+import { HistoryPage } from './pages/HistoryPage';
 import { HelpPage } from './pages/HelpPage';
 import { MealsPage } from './pages/MealsPage';
 import { loadRecipes, usePlanned } from './lib/pantry';
@@ -57,17 +58,18 @@ export function App() {
     <div class="app" data-theme={settings.colorTheme}>
       {route === 'today' && <TodayPage settings={settings} sessions={sessions} runs={runs} days={days} measurements={measurements} planned={planned} />}
       {route === 'plan' && <PlanPage settings={settings} sessions={sessions} runs={runs} />}
-      {route === 'settings' && <SettingsPage settings={settings} sessions={sessions} />}
+      {route === 'settings' && <SettingsPage settings={settings} sessions={sessions} runs={runs} />}
       {route === 'workout' && <WorkoutPage settings={settings} />}
       {route === 'run' && <RunPage settings={settings} sessions={sessions} runs={runs} param={param} />}
       {route === 'progress' && <ProgressPage settings={settings} sessions={sessions} runs={runs} days={days} measurements={measurements} />}
       {route === 'help' && <HelpPage settings={settings} param={param} hasData={sessions.length > 0 || runs.length > 0 || Object.keys(days).length > 0 || measurements.length > 0} />}
       {route === 'log' && <LogPage settings={settings} days={days} planned={planned} param={param} />}
       {route === 'meals' && <MealsPage settings={settings} planned={planned} />}
+      {route === 'history' && <HistoryPage settings={settings} sessions={sessions} runs={runs} param={param} />}
       {route === 'exercises' && <ExercisesPage settings={settings} />}
       {route === 'exercise' && <GuidePage id={param} settings={settings} />}
       {route === 'library' && <LibraryPage datasetId={param} />}
-      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' || route === 'log' || route === 'help' || route === 'meals' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route} />}
+      {route !== 'workout' && route !== 'run' && <TabBar route={route === 'settings' || route === 'log' || route === 'help' || route === 'meals' ? 'today' : route === 'exercise' || route === 'library' ? 'exercises' : route === 'history' ? 'progress' : route} />}
       <ToastHost />
     </div>
   );

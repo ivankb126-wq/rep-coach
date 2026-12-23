@@ -36,7 +36,13 @@ export interface AppSettings extends PlanSettings {
   kcalChecks: number[];
   /** Calorie target last copied for Pantry Planner; null = never. */
   pantryKcalSent: number | null;
+  /** Ivan's own notes (seat height, machine, grip), by exercise history key, so a swap has its own. */
+  exerciseNotes: Record<string, string>;
+  /** Missed workouts he chose to leave out, as "date:workout". */
+  missedSkipped: string[];
 }
+
+export const NOTE_MAX = 200;
 
 export const SETTINGS_KEY = 'settings';
 
@@ -59,6 +65,9 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     kcalExtra: 0,
     kcalChecks: [],
     pantryKcalSent: null,
+    pastTemplates: [],
+    exerciseNotes: {},
+    missedSkipped: [],
   };
 }
 
@@ -110,7 +119,33 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     kcalExtra: typeof r.kcalExtra === 'number' && Number.isFinite(r.kcalExtra) && r.kcalExtra >= -1000 && r.kcalExtra <= 2000 ? r.kcalExtra : 0,
     kcalChecks: weeks(r.kcalChecks),
     pantryKcalSent: typeof r.pantryKcalSent === 'number' && Number.isFinite(r.pantryKcalSent) ? r.pantryKcalSent : null,
+    pastTemplates: Array.isArray(r.pastTemplates)
+      ? r.pastTemplates
+          .filter((t) => t && typeof t.before === 'string' && isValidISO(t.before) && Array.isArray(t.template) && t.template.length === 7 && t.template.every(isSessions))
+          .sort((a, b) => (a.before < b.before ? -1 : 1))
+      : [],
+    exerciseNotes: cleanNotes(r.exerciseNotes),
+    missedSkipped: Array.isArray(r.missedSkipped) ? r.missedSkipped.filter((x): x is string => typeof x === 'string').slice(-60) : [],
   };
+}
+
+function cleanNotes(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [key, text] of Object.entries(raw)) if (typeof text === 'string' && text.trim()) out[key] = text.trim().slice(0, NOTE_MAX);
+  }
+  return out;
+}
+
+/** Save a note, or remove it when the text is empty. */
+export function setExerciseNote(key: string, text: string) {
+  updateSettings((s) => {
+    const exerciseNotes = { ...s.exerciseNotes };
+    const t = text.trim().slice(0, NOTE_MAX);
+    if (t) exerciseNotes[key] = t;
+    else delete exerciseNotes[key];
+    return { ...s, exerciseNotes };
+  });
 }
 
 /** Only YouTube links are kept (the guide opens them in a new tab). */

@@ -3,6 +3,8 @@ import { GuideView } from '../components/GuideView';
 import { IconBack, IconCheck, IconClose, IconDrop } from '../components/icons';
 import { ExercisePhotos } from '../components/ExercisePhotos';
 import { RIGHT_ARM_SAFETY } from '../components/ExerciseRow';
+import { NoteRow } from '../components/ExerciseNote';
+import { EditSetSheet, LoggedSets, setValue, shownOf, weightLabel, type EditTarget } from '../components/SetEditor';
 import { Sheet, toast } from '../components/ui';
 import { beep, unlockAudio, useNow, useWakeLock } from '../lib/device';
 import {
@@ -15,7 +17,7 @@ import {
   type LoadKind,
   type Step,
 } from '../lib/engine';
-import { shownExercise, swapsFor, type Shown } from '../lib/guides';
+import { swapsFor } from '../lib/guides';
 import { program as p } from '../lib/program';
 import { guideWeek, LibraryView } from './ExercisesPage';
 import { href } from '../lib/route';
@@ -29,7 +31,6 @@ import {
   canSwap,
   contextFor,
   discardWorkout,
-  editSet,
   endRest,
   finishWorkout,
   goToExercise,
@@ -41,6 +42,7 @@ import {
 } from '../lib/workout-actions';
 import {
   currentStep,
+  elapsedText,
   dropSuggestion,
   exerciseById,
   isExerciseDone,
@@ -51,7 +53,6 @@ import {
   stepLabel,
   suggestFor,
   totalSteps,
-  type LoggedSet,
   type SessionExercise,
   type WorkoutSession,
 } from '../lib/workout';
@@ -65,11 +66,6 @@ const EQUIPMENT: Record<LoadKind, string> = {
   cable: 'Cable',
   assisted: 'Assisted machine or band',
 };
-
-/** Name, photos and cue on screen: the swap if one is chosen for today. */
-function shownOf(se: SessionExercise): Shown {
-  return shownExercise(exerciseById(p, se.exerciseId), se.kind, se.swapId);
-}
 
 /** Full-screen how-to guide during a workout; closing it returns to the set. */
 /** Week shown in the guide: the workout's own week. */
@@ -97,21 +93,6 @@ function GuideOverlay({ se, settings, week, onClose }: { se: SessionExercise; se
       {se.swapId ? <LibraryView datasetId={se.swapId} /> : <GuideView ex={exerciseById(p, se.exerciseId)} settings={settings} week={week} inWorkout />}
     </div>
   );
-}
-
-function weightLabel(kind: LoadKind): string {
-  if (kind === 'assisted') return 'Assistance, kg';
-  if (kind === 'dumbbell') return 'Kg each';
-  if (kind === 'smith') return 'Plates kg (no bar)';
-  return 'Weight, kg';
-}
-
-function setValue(s: LoggedSet, kind: LoadKind): string {
-  if (s.kind === 'bike') return 'done';
-  const w = s.weightKg !== undefined ? `${formatKg(s.weightKg)} kg` : '';
-  const r = s.reps !== undefined ? ` × ${s.reps}` : '';
-  const rir = s.rir !== undefined ? ` · ${s.rir >= 3 ? '3+' : s.rir} left` : '';
-  return `${kind === 'assisted' && w ? `${w} help` : w}${r}${rir}`;
 }
 
 export function WorkoutPage({ settings }: { settings: AppSettings }) {
@@ -147,7 +128,7 @@ function WorkoutHeader({ s, backLabel, onBack, right }: { s: WorkoutSession; bac
   const now = useNow(true, 1000);
   const { done, total } = totalSteps(s);
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const elapsed = formatClock((now - s.startedAt) / 1000);
+  const elapsed = elapsedText(now - s.startedAt);
   return (
     <>
       <div class="w-header">
@@ -195,9 +176,12 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
           <h1 class="title" style="font-size:30px">
             {shown.name}
           </h1>
-          <div class="small muted" style="margin-top:2px">
-            {shown.swap ? `Swapped for ${ex.name.toLowerCase()}` : ex.region === 'lower' ? 'Lower body' : 'Upper body'} · {EQUIPMENT[se.kind]}
-            {ex.perLeg ? ' · reps per leg' : ''}
+          <div class="small muted note-line" style="margin-top:2px">
+            <span>
+              {shown.swap ? `Swapped for ${ex.name.toLowerCase()}` : ex.region === 'lower' ? 'Lower body' : 'Upper body'} · {EQUIPMENT[se.kind]}
+              {ex.perLeg ? ' · reps per leg' : ''}
+            </span>
+            <NoteRow key={se.key} noteKey={se.key} name={shown.name} note={settings.exerciseNotes[se.key]} />
           </div>
         </div>
 
@@ -568,7 +552,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
         <div class="card">
           <div class="stats" style="margin-top:0">
             <span>
-              <b>{formatClock((now - s.startedAt) / 1000)}</b>time
+              <b>{elapsedText(now - s.startedAt)}</b>time
             </span>
             <span>
               <b>{workSets}</b>sets
@@ -758,28 +742,6 @@ function SweatAfter({ s }: { s: WorkoutSession }) {
 
 // ---------------- Sheets ----------------
 
-interface EditTarget {
-  ex: number;
-  set: number;
-}
-
-/** The logged sets of an exercise you already finished, to correct one. */
-function LoggedSets({ s, exIndex, onEdit }: { s: WorkoutSession; exIndex: number; onEdit: (t: EditTarget) => void }) {
-  const se = s.exercises[exIndex] as SessionExercise;
-  return (
-    <div class="swap-panel">
-      {se.sets.map((x, i) =>
-        x.kind === 'bike' ? null : (
-          <button type="button" class="swap-choice" onClick={() => onEdit({ ex: exIndex, set: i })}>
-            <b>{stepLabel(se.steps[i] as Step)}</b>
-            <span class="small muted">{setValue(x, se.kind)}. Tap to change.</span>
-          </button>
-        ),
-      )}
-    </div>
-  );
-}
-
 function ExercisesSheet({ s, settings, onEdit, onClose }: { s: WorkoutSession; settings: AppSettings; onEdit: (t: EditTarget) => void; onClose: () => void }) {
   const [fixing, setFixing] = useState<number | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -936,76 +898,3 @@ function ExercisesSheet({ s, settings, onEdit, onClose }: { s: WorkoutSession; s
   );
 }
 
-function EditSetSheet({ s, target, settings, onClose }: { s: WorkoutSession; target: EditTarget; settings: AppSettings; onClose: () => void }) {
-  const se = s.exercises[target.ex] as SessionExercise;
-  const index = target.set;
-  const set = se.sets[index] as LoggedSet;
-  const [weightText, setWeightText] = useState(formatKg(set.weightKg ?? 0));
-  const typed = Number.parseFloat(weightText);
-  const weight = Number.isFinite(typed) && typed >= 0 ? typed : null;
-  const step1 = (dir: 1 | -1) => setWeightText(formatKg(nudge(se.kind, weight ?? 0, dir, settings.gym)));
-  const [reps, setReps] = useState(set.reps ?? 0);
-  const [rir, setRir] = useState<number | undefined>(set.rir);
-  const step = se.steps[index] as Step;
-  return (
-    <Sheet title={`Change ${stepLabel(step).toLowerCase()}`} onClose={onClose}>
-      <div class="steppers">
-        <div class="stepper">
-          <div class="stepper-label">{weightLabel(se.kind)}</div>
-          <div class="stepper-row">
-            <button type="button" class="step-btn" aria-label="Less" onClick={() => step1(-1)}>
-              −
-            </button>
-            <label class="stepper-value">
-              <input
-                class="big-input"
-                inputMode="decimal"
-                aria-label={weightLabel(se.kind)}
-                value={weightText}
-                onInput={(e) => setWeightText((e.target as HTMLInputElement).value.replace(',', '.'))}
-              />
-            </label>
-            <button type="button" class="step-btn" aria-label="More" onClick={() => step1(1)}>
-              +
-            </button>
-          </div>
-        </div>
-        <div class="stepper">
-          <div class="stepper-label">Reps</div>
-          <div class="stepper-row">
-            <button type="button" class="step-btn" aria-label="Fewer reps" onClick={() => setReps(Math.max(0, reps - 1))}>
-              −
-            </button>
-            <span class="stepper-value">
-              <span class="big-num">{reps}</span>
-            </span>
-            <button type="button" class="step-btn" aria-label="More reps" onClick={() => setReps(reps + 1)}>
-              +
-            </button>
-          </div>
-        </div>
-      </div>
-      {rir !== undefined && (
-        <div class="rir-chips">
-          {[0, 1, 2, 3].map((v) => (
-            <button type="button" class={`rir-chip${rir === v ? ' on' : ''}`} onClick={() => setRir(v)}>
-              {v === 3 ? '3+' : v}
-            </button>
-          ))}
-        </div>
-      )}
-      <button
-        type="button"
-        class="btn-save"
-        disabled={weight === null || reps < 1}
-        onClick={() => {
-          if (weight === null) return;
-          editSet(s, target.ex, index, { weightKg: weight, reps, ...(rir !== undefined ? { rir } : {}) });
-          onClose();
-        }}
-      >
-        Save
-      </button>
-    </Sheet>
-  );
-}

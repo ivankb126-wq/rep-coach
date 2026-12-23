@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DayContent, dayStats } from '../components/DayContent';
-import { IconCheck, IconDrop, IconGear, IconPlay } from '../components/icons';
+import { IconCheck, IconChevronRight, IconDrop, IconGear, IconPlay } from '../components/icons';
 import { toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { exportBackup } from '../lib/backup';
@@ -8,10 +8,10 @@ import { formatLong, todayISO, type ISODate } from '../lib/dates';
 import { dayTitle, phaseLabel } from '../lib/labels';
 import { phaseForWeek, program as p } from '../lib/program';
 import { href } from '../lib/route';
-import { programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
+import { isGym, moveSession, programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
 import { activeSession, getSessions } from '../lib/sessions';
 import { updateSettings, type AppSettings } from '../lib/settings';
-import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer } from '../lib/status';
+import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer, missedWorkout } from '../lib/status';
 import { feelText, type RunSession } from '../lib/run';
 import { activeRun, finishedRunsOn } from '../lib/runs';
 import { drinkMoreAdvice } from '../lib/water';
@@ -19,7 +19,9 @@ import { measurementDue, pendingCheck, type DayLogs, type Measurement } from '..
 import { CheckCard, DailyLog, LogSummary, PantryReminder } from '../components/DailyLog';
 import type { PlannedMeal } from '../lib/pantry';
 import { applyUpdate, isInstalled, isIPhone, useUpdateReady } from '../lib/pwa';
-import type { WorkoutKey } from '../lib/types';
+import { sessionTitle } from '../lib/labels';
+import { setsText, workSetCount } from '../lib/workout';
+import type { SessionKey, WorkoutKey } from '../lib/types';
 import { goToWorkout, startWorkout } from '../lib/workout-actions';
 import type { WorkoutSession } from '../lib/workout';
 
@@ -79,6 +81,14 @@ export function TodayPage({
   const running = activeRun(runs);
   const drinkMore = gymToday.length > 0 && drinkMoreAdvice(sessions);
   const offer = status === 'during' ? lighterOffer(p, settings, sessions, today) : null;
+  const missed = status === 'during' && !active ? missedWorkout(p, settings, sessions, today) : null;
+  // Looking at a missed day: anything planned there and not done can come to today.
+  const missedHere = status === 'during' && inProgram(selected) && selected < today ? list.filter((k) => (k === 'run' ? !runDone : !isWorkoutDone(sessions, selected, k))) : [];
+  const doToday = (from: ISODate, k: SessionKey) => {
+    updateSettings((s) => moveSession(s, from, k, today, 'move'));
+    setSelected(today);
+    toast(`${sessionTitle(p, k)} is on today.`);
+  };
   const showBackup = backupDue(settings, sessions, Date.now());
   const check = status === 'during' ? pendingCheck(p, settings, days, today, settings.kcalChecks) : null;
   const measureDue = status === 'during' && measurementDue(measurements, today);
@@ -166,6 +176,43 @@ export function TodayPage({
             </button>
           )}
 
+          {missedHere.length > 0 && (
+            <div class="cue-card offer-card">
+              <span>
+                <b>Not done on {formatLong(selected)}.</b>
+                {missedHere.some(isGym) && sessionsOn(settings, today).some(isGym) && ' Today already has a gym workout, and two in one day is a lot. A free day is better.'}
+              </span>
+              <span class="tag-row">
+                {missedHere.map((k) => (
+                  <button type="button" class="btn-outline" onClick={() => doToday(selected, k)}>
+                    Do {sessionTitle(p, k)} today
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+
+          {missed && isToday && (
+            <div class="cue-card offer-card">
+              <span>
+                <b>
+                  You missed {p.workouts[missed.workout].name} on {formatLong(missed.date)}.
+                </b>{' '}
+                Today is free for it.
+                {missed.nextTo === 'tomorrow' && ' You also have gym tomorrow. If you are still tired then, move that one a day later in Plan.'}
+                {missed.nextTo === 'yesterday' && ' You trained yesterday, so tomorrow may be better if you are still sore.'}
+              </span>
+              <span class="tag-row">
+                <button type="button" class="btn-outline" onClick={() => doToday(missed.date, missed.workout)}>
+                  Do it today
+                </button>
+                <button type="button" class="btn-plain" onClick={() => updateSettings((s) => ({ ...s, missedSkipped: [...s.missedSkipped, `${missed.date}:${missed.workout}`].slice(-60) }))}>
+                  Leave it out
+                </button>
+              </span>
+            </div>
+          )}
+
           {check && <CheckCard check={check} settings={settings} />}
 
           {(isToday || status === 'before') && <PantryReminder planned={planned} settings={settings} today={today} />}
@@ -202,15 +249,16 @@ export function TodayPage({
           )}
 
           {doneHere.map((s) => (
-            <div class="card" style="display:flex;gap:10px;align-items:center">
+            <a class="card done-card" href={href('history', s.id)}>
               <span style="color:var(--accent);display:flex">
                 <IconCheck size={22} />
               </span>
-              <span class="small">
+              <span class="small" style="flex:1">
                 <b>{p.workouts[s.workout].name} done</b> at {timeOf(s.finishedAt as number)},{' '}
-                {s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.kind === 'work' || x.kind === 'extraRight').length, 0)} sets.
+                {setsText(workSetCount(s))}. Tap to see them.
               </span>
-            </div>
+              <IconChevronRight />
+            </a>
           ))}
 
           <div class="card">

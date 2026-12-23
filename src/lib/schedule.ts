@@ -9,14 +9,45 @@ export interface PlanSettings {
   weekTemplate: SessionKey[][];
   /** One-off moves: the sessions on a specific date, replacing the weekly template for that date. */
   overrides: Record<ISODate, SessionKey[]>;
+  /** Weekly days used earlier: each template counts for the dates before `before`. Oldest first. */
+  pastTemplates?: PastTemplate[];
+}
+
+export interface PastTemplate {
+  before: ISODate;
+  template: SessionKey[][];
 }
 
 export function defaultTemplate(p: Program): SessionKey[][] {
   return DAY_KEYS.map((k) => [...p.schedule[k]]);
 }
 
+/** The weekly days that count on a date, whatever they were changed to later. */
+function templateFor(s: PlanSettings, date: ISODate): SessionKey[][] {
+  return s.pastTemplates?.find((t) => date < t.before)?.template ?? s.weekTemplate;
+}
+
 export function sessionsOn(s: PlanSettings, date: ISODate): SessionKey[] {
-  return s.overrides[date] ?? s.weekTemplate[weekdayIndex(date)] ?? [];
+  return s.overrides[date] ?? templateFor(s, date)[weekdayIndex(date)] ?? [];
+}
+
+/**
+ * Change the weekly days from now on. Earlier days keep what was planned then. When something is already
+ * done this week, the new days start next Monday, so no workout comes twice or drops out.
+ */
+export function changeTemplate<T extends PlanSettings>(s: T, template: SessionKey[][], today: ISODate, doneThisWeek: boolean): T {
+  const past = s.pastTemplates ?? [];
+  const from = doneThisWeek ? addDays(mondayOf(today), 7) : today;
+  const last = past[past.length - 1];
+  // Still the same change (every day is its own tap), or the program has not started: nothing to keep.
+  if (from <= s.startDate || (last && last.before >= from)) return { ...s, weekTemplate: template };
+  return { ...s, weekTemplate: template, pastTemplates: [...past, { before: from, template: s.weekTemplate }].slice(-30) };
+}
+
+/** First day of the current weekly days, when that is still to come. */
+export function templateStartsOn(s: PlanSettings, today: ISODate): ISODate | null {
+  const last = s.pastTemplates?.[s.pastTemplates.length - 1];
+  return last && last.before > today ? last.before : null;
 }
 
 /** Program week for a date: 1-based. 0 or less is before the start, above `weeks` is after the end. */
@@ -69,7 +100,7 @@ function sortSessions(list: SessionKey[]): SessionKey[] {
 
 /** Keep overrides only where they differ from the weekly template. */
 function setOverride(overrides: Record<ISODate, SessionKey[]>, s: PlanSettings, date: ISODate, list: SessionKey[]) {
-  const template = s.weekTemplate[weekdayIndex(date)] ?? [];
+  const template = templateFor(s, date)[weekdayIndex(date)] ?? [];
   if (sameSessions(template, list)) delete overrides[date];
   else overrides[date] = list;
 }

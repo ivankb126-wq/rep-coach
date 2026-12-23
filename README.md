@@ -30,7 +30,7 @@ Every push to `main` runs the checks and publishes the site to GitHub Pages (`.g
 4. Runs and water (done): guided run timer with colour changes and beeps, run log with how it felt, bike swap, water nudges on rest, monthly sweat check.
 5. Progress and food (done): daily log with morning weigh-in, the 4-meal checklist, extra food, creatine and sleep; weekly weight averages with the 2-week calorie check; Progress screen with lifts, right vs left arm, sessions, measurements and photos.
 6. Polish and install (offline mode, install guide, help page). Done. The service worker is `sw/sw.js`; the build fills in its file list.
-7. Extras. Done so far: the Pantry Planner link (`src/lib/pantry.ts`, `#/meals`): copy the targets there, paste the week's meals here, and log any of its recipes (read from `/pantry-planner/meals.json`).
+7. Extras. Done so far: the Pantry Planner link (`src/lib/pantry.ts`, `#/meals`): copy the targets there, paste the week's meals here, and log any of its recipes (read from `/pantry-planner/meals.json`). Past workouts to look back at, correct or delete (`#/history`), a note per exercise, missed workouts offered on a free day, and a lighter weight after a set that was too heavy.
 
 ## Credits
 

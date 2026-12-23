@@ -108,6 +108,18 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
         </p>
       </Topic>
 
+      <Topic title="How the app picks your weight">
+        <p>After each set you say how many more reps you could have done. That number (reps in reserve) decides the next weight.</p>
+        <p>All sets at the top of the range, with enough left: next time a step heavier. Most sets too hard for the range: a step lighter. Anything else: the same weight, one more rep.</p>
+      </Topic>
+
+      <Topic title="Missed a workout, or made a mistake">
+        <p>On your next free day, Today offers the workout you missed. You can also tap the missed day in the week strip.</p>
+        <p>
+          To correct a set later, open <a href={href('history')}>Past workouts</a>, pick the workout and tap Correct.
+        </p>
+      </Topic>
+
       <Topic title="Right arm first">
         <p>
           On one-arm exercises your right arm goes first. The left arm then does the same weight and never more reps, so the right arm can catch up.

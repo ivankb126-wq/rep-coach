@@ -1,8 +1,8 @@
 // Day status, lighter-week offers and the backup reminder. Pure logic.
-import { daysBetween, type ISODate } from './dates';
+import { addDays, daysBetween, type ISODate } from './dates';
 import { historyKey, loadKind } from './engine';
 import { allExercises } from './program';
-import { isGym, sessionsOn, weekDates, weekNumber } from './schedule';
+import { isGym, programEnd, sessionsOn, weekDates, weekNumber } from './schedule';
 import type { AppSettings } from './settings';
 import type { RunSession } from './run';
 import type { Program, WorkoutKey } from './types';
@@ -29,6 +29,37 @@ export function dayStatus(settings: AppSettings, sessions: WorkoutSession[], dat
   const runDone = !list.includes('run') || isRunDone(runs, date);
   if (gymDone && runDone) return 'done';
   return date < today ? 'missed' : undefined;
+}
+
+export interface MissedWorkout {
+  date: ISODate;
+  workout: WorkoutKey;
+  /** Another gym day right before or after today, to warn about. */
+  nextTo: 'yesterday' | 'tomorrow' | null;
+}
+
+/** How long a missed workout is worth catching up; after that the next one is due again. */
+const CATCH_UP_DAYS = 6;
+
+/**
+ * The oldest missed gym workout that fits today: today has no gym, the workout was not done since or
+ * planned again up to the day after tomorrow, and Ivan has not chosen to leave it out.
+ */
+export function missedWorkout(p: Program, settings: AppSettings, sessions: WorkoutSession[], today: ISODate): MissedWorkout | null {
+  if (today < settings.startDate || today > programEnd(p, settings)) return null;
+  if (sessionsOn(settings, today).some(isGym) || finishedOn(sessions, today).length > 0) return null;
+  for (let back = CATCH_UP_DAYS; back >= 1; back--) {
+    const date = addDays(today, -back);
+    if (date < settings.startDate) continue;
+    for (const k of sessionsOn(settings, date).filter(isGym) as WorkoutKey[]) {
+      const doneSince = sessions.some((s) => s.workout === k && s.finishedAt !== undefined && s.date >= date && s.date <= today);
+      const plannedAgain = Array.from({ length: back + 2 }, (_, i) => addDays(date, i + 1)).some((d) => sessionsOn(settings, d).includes(k));
+      if (doneSince || plannedAgain || settings.missedSkipped.includes(`${date}:${k}`)) continue;
+      const nextTo = finishedOn(sessions, addDays(today, -1)).length > 0 ? 'yesterday' : sessionsOn(settings, addDays(today, 1)).some(isGym) ? 'tomorrow' : null;
+      return { date, workout: k, nextTo };
+    }
+  }
+  return null;
 }
 
 /** Exercises whose latest session falls in the given dates and that have stalled (spec 3d). */

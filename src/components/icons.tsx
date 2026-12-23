@@ -15,6 +15,12 @@ const base = (size: number) => ({
   'aria-hidden': true,
 });
 
+export const IconNote = ({ size = 22 }: P) => (
+  <svg {...base(size)}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />
+  </svg>
+);
+
 export const IconToday = ({ size = 22 }: P) => (
   <svg {...base(size)}>
     <path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11" />

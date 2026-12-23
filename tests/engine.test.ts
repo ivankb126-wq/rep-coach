@@ -9,6 +9,7 @@ import {
   formatClock,
   historyKey,
   isStalled,
+  lighterNextSet,
   lighterSets,
   loadKind,
   nudge,
@@ -22,6 +23,7 @@ import {
   startRest,
   stepDown,
   stepUp,
+  tooHeavy,
   warmupWeight,
   type GymSettings,
 } from '../src/lib/engine';
@@ -107,7 +109,7 @@ describe('double progression increments (spec 3b)', () => {
     const stay = planFromLastSession(p, bench, 'dumbbell', gym, 5, [set(16, 12, 2), set(16, 11, 2), set(16, 10, 2)], 3);
     expect(stay).toEqual({ weightKg: 16, increased: false, targetReps: [12, 12, 11] });
     const up = planFromLastSession(p, bench, 'dumbbell', gym, 5, [set(16, 12, 2), set(16, 12, 1), set(16, 12, 1)], 3);
-    expect(up).toEqual({ weightKg: 18, increased: true, targetReps: [8, 8, 8] });
+    expect(up).toEqual({ weightKg: 18, increased: true, from: 16, targetReps: [8, 8, 8] });
   });
 
   it('plans one more rep per set, and covers an added set in weeks 9-12', () => {
@@ -121,14 +123,41 @@ describe('double progression increments (spec 3b)', () => {
 describe('week 1 weight finding (spec 3c)', () => {
   const bench = ex('dumbbell-bench-press'); // 8-12
   it('too easy (RIR 3+ at the top of the range): up a step', () => {
-    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 12, 3))).toEqual({ weightKg: 12, change: 'up' });
+    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 12, 3), 3)).toEqual({ weightKg: 12, change: 'up' });
   });
   it('too hard (below the range): down a step', () => {
-    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 6, 0))).toEqual({ weightKg: 8, change: 'down' });
+    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 6, 0), 3)).toEqual({ weightKg: 8, change: 'down' });
   });
   it('in the range: keep the weight', () => {
-    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 10, 2))).toEqual({ weightKg: 10, change: 'same' });
-    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 12, 2))).toEqual({ weightKg: 10, change: 'same' });
+    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 10, 2), 3)).toEqual({ weightKg: 10, change: 'same' });
+    expect(findNextSetWeight(p, bench, 'dumbbell', gym, set(10, 12, 2), 3)).toEqual({ weightKg: 10, change: 'same' });
+  });
+});
+
+describe('a set that was too heavy', () => {
+  const bench = ex('dumbbell-bench-press'); // 8-12
+  const squat = ex('back-squat'); // 6-10
+  it('counts the effort, not only the reps', () => {
+    expect(tooHeavy(squat, set(40, 7, 0), 3)).toBe(true); // 4 reps at the target effort
+    expect(tooHeavy(squat, set(40, 10, 1), 3)).toBe(false);
+    expect(tooHeavy(bench, set(14, 5, 0), 1)).toBe(true);
+    expect(tooHeavy(bench, set(14, 9, 1), 1)).toBe(false);
+  });
+  it('week 1: close to the limit goes down, even inside the range', () => {
+    expect(findNextSetWeight(p, squat, 'smith', gym, set(40, 7, 0), 3)).toEqual({ weightKg: 35, change: 'down' });
+  });
+  it('next session goes a step down when most sets were too heavy', () => {
+    expect(planFromLastSession(p, bench, 'dumbbell', gym, 2, [set(14, 5, 0), set(14, 5, 0)], 2)).toEqual({ weightKg: 12, increased: false, lowered: true, from: 14, targetReps: [8, 8] });
+  });
+  it('one tired last set changes nothing', () => {
+    expect(planFromLastSession(p, bench, 'dumbbell', gym, 5, [set(14, 10, 2), set(14, 9, 1), set(14, 7, 1)], 3)).toMatchObject({ weightKg: 14, increased: false });
+  });
+  it('after going lighter mid-workout: back to a first weight that was fine, or stay on the lighter one', () => {
+    expect(planFromLastSession(p, bench, 'dumbbell', gym, 5, [set(14, 9, 2), set(14, 7, 0), set(12, 10, 2)], 3)?.weightKg).toBe(14);
+    expect(planFromLastSession(p, bench, 'dumbbell', gym, 5, [set(14, 5, 0), set(12, 9, 2), set(12, 8, 1)], 3)?.weightKg).toBe(12);
+  });
+  it('never goes below the lightest weight', () => {
+    expect(lighterNextSet(p, squat, 'barbell', gym, set(20, 3, 0), 3)).toEqual({ weightKg: 20, change: 'same' });
   });
 });
 

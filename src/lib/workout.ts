@@ -4,11 +4,12 @@ import {
   buildSteps,
   dropWeight,
   findNextSetWeight,
+  formatClock,
   historyKey,
   isStalled,
+  lighterNextSet,
   loadKind,
   planFromLastSession,
-  readyToProgress,
   restAfter,
   restSecFor,
   roundToGym,
@@ -100,6 +101,14 @@ export function newSession(p: Program, workout: WorkoutKey, date: ISODate, week:
   return { id, date, workout, week, lighter: o.lighter, startedAt: now, current: 0, exercises };
 }
 
+/** "52:10", then "1 h 05 min". A workout left open for hours has no useful time. */
+export function elapsedText(ms: number): string {
+  const min = Math.floor(Math.max(0, ms) / 60_000);
+  if (min >= 300) return 'over 5 h';
+  if (min >= 60) return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+  return formatClock(ms / 1000);
+}
+
 export function exerciseById(p: Program, id: string): Exercise {
   for (const k of ['A', 'B', 'C'] as const) {
     const ex = p.workouts[k].exercises.find((e) => e.id === id);
@@ -128,6 +137,23 @@ export function nextOpenExercise(s: WorkoutSession, from: number): number | null
 
 export function currentStep(se: SessionExercise): Step | undefined {
   return se.steps[se.sets.length];
+}
+
+/**
+ * The bike and warm-up sets belong to whichever exercise is done first. Moves them (with a bike already
+ * done) to that exercise, as long as no other set has been logged. Changes `s`: pass a copy.
+ */
+export function moveWarmup(s: WorkoutSession, to: number) {
+  if (s.exercises.some((e) => e.sets.some((x) => x.kind !== 'bike'))) return;
+  const from = s.exercises.findIndex((e) => e.steps.some((x) => x.kind === 'bike' || x.kind === 'warmup'));
+  const a = s.exercises[from];
+  const b = s.exercises[to];
+  if (!a || !b || a === b) return;
+  const isWarm = (x: Step) => x.kind === 'bike' || x.kind === 'warmup';
+  b.steps = [...a.steps.filter(isWarm), ...b.steps];
+  a.steps = a.steps.filter((x) => !isWarm(x));
+  b.sets = [...a.sets, ...b.sets];
+  a.sets = [];
 }
 
 /** Working sets that count for progression: right arm (or both), never warm-ups or the extra right-arm set. */
@@ -233,6 +259,9 @@ function rirText(p: Program, week: number): string {
   return r.min === r.max ? `about ${r.min}` : `${r.min}-${r.max}`;
 }
 
+const targetRir = (c: SuggestContext) => phaseForWeek(c.p, c.week).rir.min;
+const asWorkSet = (s: LoggedSet): WorkSet => ({ weightKg: s.weightKg ?? 0, reps: s.reps ?? 0, rir: s.rir ?? 3 });
+
 function lastLogged(se: SessionExercise, pred: (s: LoggedSet) => boolean): LoggedSet | undefined {
   for (let i = se.sets.length - 1; i >= 0; i--) if (pred(se.sets[i] as LoggedSet)) return se.sets[i];
   return undefined;
@@ -284,13 +313,22 @@ export function suggestFor(c: SuggestContext, step: Step): StepSuggestion {
     const plan = planForNext(p, ex, se.kind, c.gym, c.history, c.week, c.lighter);
     const lastH = c.history[c.history.length - 1];
     const lastReps = lastH?.sets[step.set - 1]?.reps ?? lastH?.sets[lastH.sets.length - 1]?.reps;
-    const weight = prevWork?.weightKg ?? se.dropToKg ?? plan?.weightKg ?? null;
-    const reps = se.dropToKg !== undefined ? ex.reps.min : (plan?.targetReps[step.set - 1] ?? ex.reps.min);
-    const lastText = lastReps !== undefined && !plan?.increased && se.dropToKg === undefined ? ` Last time: ${lastReps} reps.` : '';
+    const next = prevWork?.weightKg !== undefined && prevWork.reps !== undefined ? lighterNextSet(p, ex, se.kind, c.gym, asWorkSet(prevWork), targetRir(c)) : null;
+    const weight = next?.weightKg ?? se.dropToKg ?? plan?.weightKg ?? null;
+    const reps = se.dropToKg !== undefined || next?.change === 'down' ? ex.reps.min : (plan?.targetReps[step.set - 1] ?? ex.reps.min);
+    let lastText = '';
+    if (next?.change === 'down') lastText = ' A bit lighter, so you stay in the rep range.';
+    else if (se.dropToKg !== undefined) lastText = '';
+    else if (plan?.increased || plan?.lowered) {
+      if (!prevWork && plan.from !== undefined) {
+        const from = weightText(se.kind, plan.from);
+        lastText = plan.increased ? ` Up from ${from}: every set hit ${ex.reps.max} reps.` : ` Down from ${from}: last time was too heavy.`;
+      }
+    } else if (lastReps !== undefined) lastText = ` Last time: ${lastReps} reps.`;
     return { weightKg: weight, reps, target: base + lastText, finding };
   }
   if (prevWork && prevWork.weightKg !== undefined && prevWork.reps !== undefined) {
-    const next = findNextSetWeight(p, ex, se.kind, c.gym, { weightKg: prevWork.weightKg, reps: prevWork.reps, rir: prevWork.rir ?? 3 });
+    const next = findNextSetWeight(p, ex, se.kind, c.gym, asWorkSet(prevWork), targetRir(c));
     return { weightKg: next.weightKg, reps: Math.min(ex.reps.max, Math.max(ex.reps.min, prevWork.reps)), target: base, finding };
   }
   // First working set ever: start from the last warm-up (75%) if there was one, else a light guess.
@@ -312,16 +350,23 @@ export function progressionHint(c: SuggestContext): string | null {
   const arm = ex.side === 'oneArm' ? ' with the right arm' : '';
   const up = stepUp(p, ex, se.kind, last.weightKg, c.gym);
   if (c.history.length === 0 && workStepsLeft) {
-    const next = findNextSetWeight(p, ex, se.kind, c.gym, last);
+    const next = findNextSetWeight(p, ex, se.kind, c.gym, last, targetRir(c));
     if (next.change === 'up') return `That looked easy: try ${weightText(se.kind, next.weightKg)} on the next set.`;
-    if (next.change === 'down') return `Below the range: go down to ${weightText(se.kind, next.weightKg)} on the next set.`;
+    if (next.change === 'down') return `${last.reps < ex.reps.min ? 'Below the range' : 'Too close to your limit'}: go down to ${weightText(se.kind, next.weightKg)} on the next set.`;
+    if (last.rir < targetRir(c)) return `Stay at ${weightText(se.kind, next.weightKg)}, but stop with about ${targetRir(c)} reps left.`;
     return `Good weight: stay at ${weightText(se.kind, next.weightKg)}.`;
   }
   if (!workStepsLeft) {
-    return readyToProgress(p, ex, c.week, done)
-      ? `Every set hit ${ex.reps.max} reps${arm}. Next time: ${weightText(se.kind, up)}.`
-      : `Next time: stay at ${weightText(se.kind, last.weightKg)} and aim for one more rep.`;
+    const plan = planFromLastSession(p, ex, se.kind, c.gym, c.week, done, n);
+    if (!plan) return null;
+    const kg = weightText(se.kind, plan.weightKg);
+    if (plan.increased) return `Every set hit ${ex.reps.max} reps${arm}. Next time: ${kg}.`;
+    if (plan.lowered) return `That was heavy. Next time: go down to ${kg} and build up from there.`;
+    if (done.every((s) => s.reps >= ex.reps.max)) return `Next time: stay at ${kg} and finish each set with about ${targetRir(c)} left.`;
+    return `Next time: stay at ${kg} and aim for one more rep.`;
   }
+  const easier = lighterNextSet(p, ex, se.kind, c.gym, last, targetRir(c));
+  if (easier.change === 'down') return `Too heavy today: go down to ${weightText(se.kind, easier.weightKg)} on the next set, so you stay in the rep range.`;
   return `Get ${ex.reps.max} reps on all ${n} sets${arm} and next time is ${weightText(se.kind, up)}.`;
 }
 
@@ -348,3 +393,7 @@ export function stepLabel(step: Step): string {
       return 'Extra right';
   }
 }
+
+export const setsText = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
+
+export const workSetCount = (s: WorkoutSession) => s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.kind === 'work' || x.kind === 'extraRight').length, 0);

@@ -8,7 +8,7 @@ import type { AppSettings } from './settings';
 import type { ISODate } from './dates';
 import type { WorkoutKey } from './types';
 import { SIP_ML } from './water';
-import { currentStep, historyFor, isExerciseDone, newSession, nextOpenExercise, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
+import { currentStep, historyFor, isExerciseDone, newSession, nextOpenExercise, moveWarmup, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
 import { exerciseById, swapHistoryKey } from './workout';
 
 function copy(s: WorkoutSession): WorkoutSession {
@@ -110,6 +110,7 @@ export function goToExercise(s: WorkoutSession, index: number) {
   next.current = index;
   const se = next.exercises[index];
   if (se?.skipped) delete se.skipped;
+  moveWarmup(next, index);
   delete next.rest;
   saveSession(next);
 }
@@ -120,7 +121,10 @@ export function skipExercise(s: WorkoutSession, index: number) {
   if (!se) return;
   se.skipped = true;
   const open = nextOpenExercise(next, index + 1);
-  if (open !== null) next.current = open;
+  if (open !== null) {
+    next.current = open;
+    moveWarmup(next, open);
+  }
   delete next.rest;
   saveSession(next);
 }

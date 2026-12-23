@@ -91,6 +91,8 @@ Otherwise keep the weight and aim for one more rep. Show the rule on the rest sc
 
 **3c. Week 1 weight finding.** No history yet: ask for a light guess, then after each set suggest the next set's weight from the reps and RIR (too easy: RIR 3+ at the top of the range, go up a step; too hard: below the range, go down a step). Save the last weight as the starting point.
 
+**3b and 3c, added 2026-12-23 (Ivan's OK).** A set is too heavy when it would not reach the bottom of the range at the target effort: reps + (RIR - target RIR, never above 0) is below the range's minimum. Then the next set goes down a step, in any week. When more than half the sets at the starting weight were too heavy, the next session starts a step lighter.
+
 **3d. Stalls and lighter weeks.** If an exercise shows no improvement (same weight, no extra reps) for 3 sessions, show: "Check sleep and food first. If those are fine, drop about 10% and build back up," with a one-tap "Drop 10%". If 3 or more exercises stall in the same week, or Ivan marks joint pain, offer a lighter week with half the sets.
 
 **3e. Right arm rules (oneArm exercises).**

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DayContent } from '../components/DayContent';
+import { IconChevronRight } from '../components/icons';
 import { Sheet, toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { formatLong, formatRange, weekdayName, type ISODate } from '../lib/dates';
@@ -19,7 +20,7 @@ import {
 import { updateSettings, type AppSettings } from '../lib/settings';
 import type { Phase, SessionKey } from '../lib/types';
 import { useToday } from './TodayPage';
-import { dayStatus } from '../lib/status';
+import { dayStatus, finishedOn, isRunDone, isWorkoutDone } from '../lib/status';
 import type { RunSession } from '../lib/run';
 import type { WorkoutSession } from '../lib/workout';
 
@@ -95,7 +96,7 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
         </>
       ))}
 
-      {openDate && <DaySheet settings={settings} date={openDate} onClose={() => setOpenDate(null)} />}
+      {openDate && <DaySheet settings={settings} sessions={sessions} runs={runs} today={today} date={openDate} onClose={() => setOpenDate(null)} />}
     </div>
   );
 }
@@ -123,7 +124,7 @@ function PhaseHead({ ph }: { ph: Phase }) {
   );
 }
 
-function DaySheet({ settings, date, onClose }: { settings: AppSettings; date: ISODate; onClose: () => void }) {
+function DaySheet({ settings, sessions, runs, today, date, onClose }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[]; today: ISODate; date: ISODate; onClose: () => void }) {
   const end = programEnd(p, settings);
   const week = weekNumber(settings, date);
   const list = sessionsOn(settings, date);
@@ -138,7 +139,11 @@ function DaySheet({ settings, date, onClose }: { settings: AppSettings; date: IS
     );
   }
 
-  const others = weekDates(settings, week).filter((d) => d !== date);
+  // Done sessions stay where they are, and nothing moves into the past.
+  const movable = list.filter((k) => (k === 'run' ? !isRunDone(runs, date) : !isWorkoutDone(sessions, date, k)));
+  const others = weekDates(settings, week).filter((d) => d !== date && d >= today);
+  // A missed day from an earlier week can still come to today.
+  if (date < today && !others.includes(today) && today <= end) others.push(today);
 
   function doMove(session: SessionKey, to: ISODate, mode: 'move' | 'swap') {
     updateSettings((s) => moveSession(s, date, session, to, mode));
@@ -152,12 +157,22 @@ function DaySheet({ settings, date, onClose }: { settings: AppSettings; date: IS
         {dayTitle(p, list)}
       </h1>
 
-      {list.length > 0 && (
+      {finishedOn(sessions, date).map((s) => (
+        <a class="history-row" href={href('history', s.id)}>
+          <span>
+            <b>{p.workouts[s.workout].name} done</b>
+            <span class="small muted">See every set</span>
+          </span>
+          <IconChevronRight />
+        </a>
+      ))}
+
+      {movable.length > 0 && others.length > 0 && (
         <div class="card">
           <div class="card-title">Move this day</div>
           {moving === null ? (
             <div class="tag-row" style="margin-top:6px">
-              {list.map((k) => (
+              {movable.map((k) => (
                 <button type="button" class="btn-outline" onClick={() => setMoving(k)}>
                   Move {sessionTitle(p, k)}
                 </button>
@@ -174,7 +189,7 @@ function DaySheet({ settings, date, onClose }: { settings: AppSettings; date: IS
                       <b>{weekdayName(d)}</b> <span class="muted small">{there.length ? dayTitle(p, there) : 'Rest'}</span>
                     </span>
                     <span class="btns">
-                      {there.length > 0 && (
+                      {there.length > 0 && date >= today && (
                         <button type="button" class="btn-plain" onClick={() => doMove(moving, d, 'swap')}>
                           Swap
                         </button>

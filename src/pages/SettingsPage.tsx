@@ -1,10 +1,11 @@
 import { IconBack } from '../components/icons';
 import { BackupSection, GymSection, LighterWeeksSection, RestSection } from '../components/SettingsSections';
 import type { WorkoutSession } from '../lib/workout';
-import { formatLong, isValidISO } from '../lib/dates';
+import { formatLong, isValidISO, mondayOf, todayISO } from '../lib/dates';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
-import { defaultTemplate, normalizeStart, programEnd, templateWarnings } from '../lib/schedule';
+import type { RunSession } from '../lib/run';
+import { changeTemplate, defaultTemplate, normalizeStart, programEnd, templateStartsOn, templateWarnings } from '../lib/schedule';
 import { updateSettings, type AppSettings, type ColorTheme } from '../lib/settings';
 import type { SessionKey } from '../lib/types';
 
@@ -31,7 +32,12 @@ function fromValue(v: string): SessionKey[] {
   return v ? (v.split('+') as SessionKey[]) : [];
 }
 
-export function SettingsPage({ settings, sessions }: { settings: AppSettings; sessions: WorkoutSession[] }) {
+export function SettingsPage({ settings, sessions, runs }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[] }) {
+  const today = todayISO();
+  const monday = mondayOf(today);
+  const trained = [...sessions, ...runs].some((x) => x.date >= monday && x.date <= today);
+  const changeDays = (next: SessionKey[][]) => updateSettings((s) => changeTemplate(s, next, today, trained));
+  const startsOn = templateStartsOn(settings, today);
   const end = programEnd(p, settings);
   const warnings = templateWarnings(settings.weekTemplate);
   const counts = new Map<SessionKey, number>();
@@ -77,7 +83,12 @@ export function SettingsPage({ settings, sessions }: { settings: AppSettings; se
 
       <h2 class="section">Weekly days</h2>
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="small muted">These apply to every week. To move one day in one week, tap that day in the Plan tab.</div>
+        <div class="small muted">These apply to every week from now on; days that have passed stay as they were. To move one day in one week, tap that day in the Plan tab.</div>
+        {startsOn && (
+          <div class="soft-card small">
+            <b>Your new days start on {formatLong(startsOn)}.</b> This week stays as it is, because you already trained.
+          </div>
+        )}
         {settings.weekTemplate.map((list, i) => {
           const value = toValue(list);
           const known = OPTIONS.some((o) => o.value === value);
@@ -90,7 +101,7 @@ export function SettingsPage({ settings, sessions }: { settings: AppSettings; se
                 value={value}
                 onChange={(e) => {
                   const next = fromValue((e.target as HTMLSelectElement).value);
-                  updateSettings((s) => ({ ...s, weekTemplate: s.weekTemplate.map((d, j) => (j === i ? next : d)) }));
+                  changeDays(settings.weekTemplate.map((d, j) => (j === i ? next : d)));
                 }}
               >
                 {!known && <option value={value}>{list.map((k) => (k === 'run' ? 'Run' : `Gym ${k}`)).join(' + ')}</option>}
@@ -115,7 +126,7 @@ export function SettingsPage({ settings, sessions }: { settings: AppSettings; se
           <button
             type="button"
             class="link-btn"
-            onClick={() => updateSettings((s) => ({ ...s, weekTemplate: defaultTemplate(p) }))}
+            onClick={() => changeDays(defaultTemplate(p))}
           >
             Back to the program's days (Mon A, Tue run, Wed B, Fri C, Sat run)
           </button>

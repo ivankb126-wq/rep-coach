@@ -25,6 +25,7 @@ import { programEnd, weekDates, weekNumber } from '../lib/schedule';
 import { newId } from '../lib/sessions';
 import type { AppSettings } from '../lib/settings';
 import type { WorkoutSession } from '../lib/workout';
+import { HistoryList, historyRows } from './HistoryPage';
 import { useToday } from './TodayPage';
 
 const n = p.nutrition;
@@ -52,6 +53,7 @@ export function ProgressPage({ settings, sessions, runs, days, measurements }: P
   const counts = sessionCounts(p, settings, sessions, runs, today);
   const thisWeek = weekDates(settings, week).filter((d) => d <= today);
   const rec = recovery(days, thisWeek);
+  const past = historyRows(sessions, runs);
   const foodDays = thisWeek.filter((d) => dayTotals(p, days[d]).kcal > 0);
   const food = foodDays.length
     ? {
@@ -137,6 +139,18 @@ export function ProgressPage({ settings, sessions, runs, days, measurements }: P
           ))
         )}
       </div>
+
+      {past.length > 0 && (
+        <div class="card">
+          <div class="card-head">Past workouts</div>
+          <HistoryList rows={past.slice(0, 3)} />
+          {past.length > 3 && (
+            <a class="btn-plain" style="margin-top:8px;width:100%" href={href('history')}>
+              See all {past.length}
+            </a>
+          )}
+        </div>
+      )}
 
       <Measurements list={measurements} today={today} inProgram={started && today <= programEnd(p, settings)} />
 
