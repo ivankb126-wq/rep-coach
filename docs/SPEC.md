@@ -118,6 +118,22 @@ Otherwise keep the weight and aim for one more rep. Show the rule on the rest sc
 
 **3h. Session estimate.** Show expected time on Today (warm-up + sets x (about 45 s work + rest)).
 
+**3j. Training at home (approved by Ivan 2026-12-26).**
+
+Ivan has no gym for now. Today has a switch, Gym or Home: from now on, or for one day. Data in `data/home.json` (own schema), rules in `src/lib/home.ts`.
+
+- **Same days, same A, B and C**, with exercises for a backpack, bottles filled with sand and a chair. A band with a door anchor and a pull-up bar are optional (Settings, "Your home"); without them the pulldown becomes a row.
+- **Calendar:** `segments` in the settings say from which Monday he trains where. In weeks at home the 12-week gym program waits. Runs, food, weigh-ins, lighter weeks and weekly questions keep counting from the start date. If nothing was done yet, the start date becomes this Monday. Days before a switch are never missed.
+- **Back at the gym:** the last gym week again; week 1 after 2 gym weeks or fewer, more than 84 days away, or a finished program. From Wednesday on that week starts next Monday, and the days until then are extra. Only gym workouts count for the "14 days off" rule on gym weights, so the first time back is lighter (3i).
+- **Versions instead of kilos:** each exercise has versions from easy to hard. Every set at the top of the range with the effort asked for: more weight, or the next version after 2 such sessions in a row (1 if all sets had 3+ left). All sets on a version below the range: one step easier next time. While learning, one rep closer to the limit than asked is fine. The hardest version stays, with slower lowering.
+- **First 6 workouts:** 2 sets, 3 reps in reserve, and the first set can change the version for the next one. Then the sets as written, 1 in reserve, and the extra right-arm set if that is on.
+- **He can always pick** an easier or harder version himself before a set.
+- **Short or full:** short keeps the first 3 exercises (about 25 minutes).
+- **After pain, or 14 days without any workout:** one step easier with half the sets. After pain one step back up at a time.
+- **Right arm:** as in 3c, right first and the left matches. Push-ups start on the kitchen counter, with a note about the wrist and the old fracture.
+- **Kept apart:** home exercises have their own history and never touch gym weights, main lifts or practice sets. Backups with home workouts are version 2; versions 1 and 2 can be imported.
+- Left out on purpose: rows under a table, a towel over a door, dips on a chair.
+
 ## 4. Exercise library and visuals
 
 **Pictures.** Use the open **free-exercise-db** dataset (github.com/yuhonas/free-exercise-db): 870+ exercises in JSON, each with muscles, equipment, level and usually 2 photos (start and end position). Images are served from `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/<id>/0.jpg` and `/1.jpg`.

@@ -18,13 +18,16 @@ import { loadKind } from '../lib/engine';
 import { guideFor, planIdForDataset, shownExercise } from '../lib/guides';
 import { allExercises, program as p } from '../lib/program';
 import { goBack, href } from '../lib/route';
-import { weekNumber } from '../lib/schedule';
+import { HomeGuide } from '../components/HomeParts';
+import { home, homeExercise, homeHistory, levelOf, planHome } from '../lib/home';
+import { atHome, trainingOn } from '../lib/schedule';
+import { getSessions } from '../lib/sessions';
 import type { AppSettings } from '../lib/settings';
 import { exerciseById } from '../lib/workout';
 
 /** The program week shown in guides: this week, or week 1 before the start. */
 export function guideWeek(settings: AppSettings): number {
-  return Math.min(Math.max(weekNumber(settings, todayISO()), 1), p.weeks);
+  return Math.min(trainingOn(settings, todayISO()).week, p.weeks);
 }
 
 function BackBar({ label, fallback }: { label: string; fallback: 'exercises' | 'today' }) {
@@ -98,7 +101,9 @@ export function ExercisesPage({ settings }: { settings: AppSettings }) {
       </div>
 
       {!searching ? (
-        (['A', 'B', 'C'] as const).map((k) => (
+        <>
+        {atHome(settings) && <HomeExercises settings={settings} />}
+        {(['A', 'B', 'C'] as const).map((k) => (
           <>
             <h2 class="section">{p.workouts[k].name}</h2>
             <div class="ex-list">
@@ -117,7 +122,9 @@ export function ExercisesPage({ settings }: { settings: AppSettings }) {
               })}
             </div>
           </>
-        ))
+        ))}
+        {!atHome(settings) && <HomeExercises settings={settings} />}
+        </>
       ) : error ? (
         <div class="card small">
           {error}{' '}
@@ -153,9 +160,39 @@ export function ExercisesPage({ settings }: { settings: AppSettings }) {
         </>
       )}
       <div class="small muted" style="margin-top:8px">
-        Library and photos: free-exercise-db (public domain), loaded from GitHub. Guides for your 19 exercises are written for this app.
+        Library and photos: free-exercise-db (public domain), loaded from GitHub. Guides for your gym and home exercises are written for this app.
       </div>
     </div>
+  );
+}
+
+/** The version he would do next. */
+function homeLevelNow(id: string, settings: AppSettings): string {
+  const ex = homeExercise(id);
+  return ex ? planHome(ex, settings.homeKit, homeHistory(getSessions(), id), 1).pos.level : '';
+}
+
+function HomeExercises({ settings }: { settings: AppSettings }) {
+  return (
+    <>
+      <h2 class="section">At home</h2>
+      <div class="ex-list">
+        {home.exercises.map((ex) => {
+          const l = levelOf(ex, homeLevelNow(ex.id, settings));
+          const photo = l.datasetId ?? ex.levels.find((x) => x.datasetId)?.datasetId;
+          return (
+            <a class="lib-row" href={href('exercise', ex.id)}>
+              {photo ? <img class="lib-thumb" src={imageUrl(photo, 0)} alt="" loading="lazy" /> : <span class="lib-thumb" />}
+              <span class="lib-main">
+                <span class="ex-name">{ex.name}</span>
+                <span class="ex-plan">{ex.muscles.join(', ')}</span>
+              </span>
+              <IconChevronRight />
+            </a>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -163,10 +200,13 @@ export function ExercisesPage({ settings }: { settings: AppSettings }) {
 
 export function GuidePage({ id, settings }: { id: string; settings: AppSettings }) {
   const known = allExercises(p).some((e) => e.id === id);
+  const homeEx = homeExercise(id);
   return (
     <div class="screen">
       <BackBar label="Exercise guide" fallback="exercises" />
-      {known ? (
+      {homeEx ? (
+        <HomeGuide ex={homeEx} kit={settings.homeKit} level={homeLevelNow(id, settings)} />
+      ) : known ? (
         <GuideView ex={exerciseById(p, id)} settings={settings} week={guideWeek(settings)} />
       ) : (
         <div class="empty">

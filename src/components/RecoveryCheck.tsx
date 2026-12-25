@@ -23,7 +23,7 @@ export function RecoveryCheck({ week }: { week: number }) {
   return (
     <div class="card offer-card">
       <span class="small sub">
-        <b>How was week {week}?</b> Tap everything that was true.
+        <b>How was last week?</b> Tap everything that was true.
       </span>
       <div class="pick-list">
         {RECOVERY_SIGNS.map((x) => (

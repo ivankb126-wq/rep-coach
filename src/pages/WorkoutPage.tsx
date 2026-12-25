@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GuideView } from '../components/GuideView';
-import { IconBack, IconCheck, IconClose, IconDrop } from '../components/icons';
+import { IconCheck, IconClose, IconDrop } from '../components/icons';
 import { ExercisePhotos } from '../components/ExercisePhotos';
 import { RIGHT_ARM_SAFETY } from '../components/ExerciseRow';
 import { NoteRow } from '../components/ExerciseNote';
 import { EditSetSheet, LoggedSets, setValue, shownOf, weightLabel, type EditTarget } from '../components/SetEditor';
-import { Sheet, toast } from '../components/ui';
+import { ExercisesSheet, WorkoutHeader } from '../components/WorkoutParts';
+import { toast } from '../components/ui';
 import { beep, unlockAudio, useNow, useWakeLock } from '../lib/device';
 import {
   formatClock,
@@ -18,9 +19,9 @@ import {
   type LoadKind,
   type Step,
 } from '../lib/engine';
-import { swapsFor } from '../lib/guides';
 import { program as p } from '../lib/program';
 import { guideWeek, LibraryView } from './ExercisesPage';
+import { HomeSetView } from './HomeSetView';
 import { href } from '../lib/route';
 import { activeSession, getSessions, useSessions } from '../lib/sessions';
 import { getSettings, updateSettings, type AppSettings } from '../lib/settings';
@@ -29,18 +30,15 @@ import {
   addWater,
   setSweatAfter,
   setSweatBefore,
-  canSwap,
   contextFor,
-  discardWorkout,
   endRest,
   finishWorkout,
+  hintFor,
+  stepInfo,
   goToExercise,
   logCurrentStep,
   setDrop,
   setPractice,
-  skipExercise,
-  swapExercise,
-  undoLastSet,
 } from '../lib/workout-actions';
 import {
   currentStep,
@@ -48,16 +46,17 @@ import {
   dropSuggestion,
   exerciseById,
   isExerciseDone,
+  isGymExercise,
   isSessionComplete,
   painStreak,
   practiceDue,
   practiceResult,
-  progressionHint,
   progressionSets,
   stalledNow,
   stepLabel,
   suggestFor,
   totalSteps,
+  type GymSessionExercise,
   type SessionExercise,
   type WorkoutSession,
 } from '../lib/workout';
@@ -126,42 +125,15 @@ export function WorkoutPage({ settings }: { settings: AppSettings }) {
   }
   if (s.rest) return <RestView s={s} settings={settings} />;
   if (isSessionComplete(s)) return <FinishView s={s} settings={settings} />;
+  if (s.place === 'home') return <HomeSetView s={s} settings={settings} />;
   return <SetView s={s} settings={settings} />;
-}
-
-function WorkoutHeader({ s, backLabel, onBack, right }: { s: WorkoutSession; backLabel: string; onBack?: () => void; right?: string }) {
-  const now = useNow(true, 1000);
-  const { done, total } = totalSteps(s);
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  const elapsed = elapsedText(now - s.startedAt);
-  return (
-    <>
-      <div class="w-header">
-        {onBack ? (
-          <button type="button" class="w-back" onClick={onBack}>
-            <IconBack size={20} />
-            {backLabel}
-          </button>
-        ) : (
-          <a class="w-back" href={href('today')}>
-            <IconBack size={20} />
-            {backLabel}
-          </a>
-        )}
-        <div class="w-meta">{right ? `${right} · ${elapsed}` : elapsed}</div>
-      </div>
-      <div class="w-progress" aria-hidden="true">
-        <div style={{ width: `${pct}%` }} />
-      </div>
-    </>
-  );
 }
 
 // ---------------- Set screen ----------------
 
 function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) {
   const [sheet, setSheet] = useState<'exercises' | 'guide' | EditTarget | null>(null);
-  const se = s.exercises[s.current] as SessionExercise;
+  const se = s.exercises[s.current] as GymSessionExercise;
   const step = currentStep(se) as Step;
   const c = contextFor(s, s.current, settings);
   const sug = suggestFor(c, step);
@@ -244,10 +216,10 @@ function SetView({ s, settings }: { s: WorkoutSession; settings: AppSettings }) 
             if (logged) {
               const editable = logged.kind !== 'bike';
               return (
-                <button type="button" class="set-row done" aria-label={`${stepLabel(st)}: ${setValue(logged, se.kind)}${editable ? ', tap to change' : ''}`} disabled={!editable} onClick={() => editable && setSheet({ ex: s.current, set: i })}>
+                <button type="button" class="set-row done" aria-label={`${stepLabel(st)}: ${setValue(logged, se)}${editable ? ', tap to change' : ''}`} disabled={!editable} onClick={() => editable && setSheet({ ex: s.current, set: i })}>
                   <span class="muted">{stepLabel(st)}</span>
                   <span class="set-val">
-                    {setValue(logged, se.kind)}
+                    {setValue(logged, se)}
                     <IconCheck size={14} />
                   </span>
                 </button>
@@ -286,7 +258,7 @@ function targetShort(st: Step, reps: number, ex: { reps: { min: number; max: num
   return `${ex.reps.min}-${ex.reps.max} reps`;
 }
 
-function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: SessionExercise; step: Step; sug: ReturnType<typeof suggestFor> }) {
+function StepPanel({ s, se, step, sug }: { s: WorkoutSession; se: GymSessionExercise; step: Step; sug: ReturnType<typeof suggestFor> }) {
   const ex = exerciseById(p, se.exerciseId);
   const shown = shownOf(se);
   const [weight, setWeight] = useState<number | null>(sug.weightKg);
@@ -483,20 +455,21 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
   }, [over, rest.endsAt, now]);
 
   const worked = s.exercises[rest.exercise] as SessionExercise;
-  const workedEx = exerciseById(p, worked.exerciseId);
-  const hint = [practiceResult(worked.sets[worked.sets.length - 1]), progressionHint(contextFor(s, rest.exercise, settings))].filter(Boolean).join(' ');
+  const longRestOk = isGymExercise(worked) && exerciseById(p, worked.exerciseId).longRestOk;
+  const hint = [practiceResult(worked.sets[worked.sets.length - 1]), hintFor(s, rest.exercise, settings)].filter(Boolean).join(' ');
   const nextSe = s.exercises[s.current] as SessionExercise;
   const nextStep = currentStep(nextSe);
-  const nextEx = exerciseById(p, nextSe.exerciseId);
-  const nextName = shownOf(nextSe).name;
-  const nextSug = nextStep ? suggestFor(contextFor(s, s.current, settings), nextStep) : null;
+  const next = stepInfo(s, s.current, settings, nextStep, (e) => shownOf(e).name);
+  const nextName = next.name;
+  const nextSug = next.home ?? next.sug;
+  const nextKg = next.home ? (next.home.level.load ? next.home.kg : null) : (next.sug?.weightKg ?? null);
   const sameExercise = s.current === rest.exercise;
   const workDone = worked.sets.filter((x) => x.kind === 'work' && x.side !== 'left').length;
   const workTotal = worked.steps.filter((x) => x.kind === 'work' && x.side !== 'left').length;
 
   const nextTitle = nextStep
-    ? `${sameExercise ? '' : `${nextName}: `}${stepLabel(nextStep)}${nextSug?.weightKg !== null && nextSug?.weightKg !== undefined ? ` · ${formatKg(nextSug.weightKg)} kg` : ''}${
-        nextStep.kind === 'warmup' ? ` × ${nextStep.reps}` : nextStep.kind === 'bike' ? '' : ` × ${nextEx.reps.min}-${nextEx.reps.max}`
+    ? `${sameExercise && !next.home ? '' : `${nextName}: `}${stepLabel(nextStep)}${nextKg !== null ? ` · ${formatKg(nextKg)} kg` : ''}${
+        nextStep.kind === 'warmup' ? ` × ${nextStep.reps}` : nextStep.kind === 'bike' ? '' : ` × ${next.range.min}-${next.range.max}`
       }`
     : 'Finish';
   const goLabel = over ? (sameExercise && nextStep?.kind === 'work' ? `Time for set ${nextStep.set}` : sameExercise ? 'Time for the next set' : `Time for ${nextName.toLowerCase()}`) : 'Start the next set now';
@@ -553,7 +526,7 @@ function RestView({ s, settings }: { s: WorkoutSession; settings: AppSettings })
             </button>
           )}
         </div>
-        {workedEx.longRestOk && !over && worked.sets[worked.sets.length - 1]?.kind !== 'warmup' && <div class="small sub center">Still out of breath? Take up to 3 min.</div>}
+        {longRestOk && !over && worked.sets[worked.sets.length - 1]?.kind !== 'warmup' && <div class="small sub center">Still out of breath? Take up to 3 min.</div>}
       </div>
 
       <div class="w-body" style="padding-top:12px">
@@ -653,7 +626,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
                 <b>{shownOf(e).name}</b>
                 <div class="sub">
                   {practiceResult(e.sets.find((x) => x.guess !== undefined))}{' '}
-                  {pain && hurt.includes(i) ? 'Next time: a bit lighter, with half the sets, because it hurt.' : progressionHint(contextFor(s, i, settings))}
+                  {pain && hurt.includes(i) ? (e.kind === 'home' ? 'Next time: an easier version with half the sets, because it hurt.' : 'Next time: a bit lighter, with half the sets, because it hurt.') : hintFor(s, i, settings)}
                 </div>
                 <button type="button" class="link-btn" aria-expanded={fixing === i} onClick={() => setFixing(fixing === i ? null : i)}>
                   Change sets
@@ -714,7 +687,7 @@ function FinishView({ s, settings }: { s: WorkoutSession; settings: AppSettings 
               <div class="small sub" style="margin-top:6px">
                 {unsure ? 'The app will offer a lighter week.' : 'Only these get lighter next time. The rest stays as planned.'}
               </div>
-              <div class="small warning-text" style="margin-top:4px">Sharp pain, or pain at the old fracture sites: see a doctor or physiotherapist.</div>
+              <div class="small warning-text" style="margin-top:4px">Sharp pain, or pain where your arm was broken: see a doctor or physiotherapist.</div>
             </div>
           )}
         </div>
@@ -848,162 +821,3 @@ function SweatAfter({ s }: { s: WorkoutSession }) {
     </div>
   );
 }
-
-// ---------------- Sheets ----------------
-
-function ExercisesSheet({ s, settings, onEdit, onClose }: { s: WorkoutSession; settings: AppSettings; onEdit: (t: EditTarget) => void; onClose: () => void }) {
-  const [fixing, setFixing] = useState<number | null>(null);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [swapping, setSwapping] = useState<number | null>(null);
-  const cur = s.exercises[s.current] as SessionExercise;
-  return (
-    <Sheet title={p.workouts[s.workout].name} onClose={onClose}>
-      <div class="move-grid">
-        {s.exercises.map((e, i) => {
-          const ex = exerciseById(p, e.exerciseId);
-          const shown = shownOf(e);
-          const swaps = swapsFor(ex.id, settings.gym.smithMachine);
-          const done = e.sets.length >= e.steps.length;
-          const status = done ? 'Done' : e.skipped ? 'Skipped' : e.sets.length ? `${e.sets.length} of ${e.steps.length} logged` : 'To do';
-          return (
-            <div class="move-row">
-              <span>
-                <b>{shown.name}</b> <span class="muted small">{i === s.current ? 'Now' : status}</span>
-                {shown.swap && <span class="muted small" style="display:block">Instead of {ex.name.toLowerCase()}</span>}
-              </span>
-              {done && (
-                <span class="btns">
-                  <button type="button" class="btn-plain" aria-expanded={fixing === i} onClick={() => setFixing(fixing === i ? null : i)}>
-                    Change sets
-                  </button>
-                </span>
-              )}
-              {fixing === i && <LoggedSets s={s} exIndex={i} onEdit={onEdit} />}
-              {!done && i !== s.current && (
-                <span class="btns">
-                  <button
-                    type="button"
-                    class="btn-outline"
-                    onClick={() => {
-                      goToExercise(s, i);
-                      onClose();
-                    }}
-                  >
-                    Do now
-                  </button>
-                </span>
-              )}
-              {!done && i === s.current && (
-                <span class="btns">
-                  <button
-                    type="button"
-                    class="btn-plain"
-                    onClick={() => {
-                      skipExercise(s, i);
-                      onClose();
-                    }}
-                  >
-                    Skip
-                  </button>
-                </span>
-              )}
-              {(swaps.length > 0 || shown.swap) && canSwap(s, i) && (
-                <span class="btns">
-                  <button type="button" class="btn-plain" aria-expanded={swapping === i} onClick={() => setSwapping(swapping === i ? null : i)}>
-                    Swap
-                  </button>
-                </span>
-              )}
-              {swapping === i && (
-                <div class="swap-panel">
-                  {shown.swap && (
-                    <button
-                      type="button"
-                      class="swap-choice"
-                      onClick={() => {
-                        swapExercise(s, i, null, settings);
-                        onClose();
-                      }}
-                    >
-                      <b>Back to {ex.name.toLowerCase()}</b>
-                      <span class="small muted">As in your plan.</span>
-                    </button>
-                  )}
-                  {swaps
-                    .filter((w) => w.datasetId !== e.swapId)
-                    .map((w) => (
-                      <button
-                        type="button"
-                        class="swap-choice"
-                        onClick={() => {
-                          swapExercise(s, i, w.datasetId, settings);
-                          onClose();
-                          toast(`${w.name} for today.`);
-                        }}
-                      >
-                        <b>{w.name}</b>
-                        <span class="small muted">{w.why}</span>
-                      </button>
-                    ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div class="small muted">
-        Machine busy? Do another exercise now and come back later, or swap it for today (before its first set). Swaps keep their own history, so your plan
-        exercise is not affected. Skipped exercises can be done at the end.
-      </div>
-      {cur.sets.length > 0 && (
-        <button
-          type="button"
-          class="link-btn"
-          onClick={() => {
-            undoLastSet(s, s.current);
-            onClose();
-          }}
-        >
-          Undo the last logged set
-        </button>
-      )}
-      <button
-        type="button"
-        class="link-btn"
-        onClick={() => {
-          s.exercises.forEach((e, i) => {
-            if (!isExerciseDone(e)) skipExercise(activeSession() ?? s, i);
-          });
-          onClose();
-        }}
-      >
-        End the workout here
-      </button>
-      {!confirmDiscard ? (
-        <button type="button" class="link-btn" style="color:var(--muted)" onClick={() => setConfirmDiscard(true)}>
-          Delete this workout
-        </button>
-      ) : (
-        <div class="card small">
-          Delete this workout and everything logged in it? This cannot be undone.
-          <div class="tag-row" style="margin-top:8px">
-            <button
-              type="button"
-              class="btn-plain"
-              onClick={() => {
-                discardWorkout(s);
-                location.hash = '#/today';
-              }}
-            >
-              Delete
-            </button>
-            <button type="button" class="btn-outline" onClick={() => setConfirmDiscard(false)}>
-              Keep it
-            </button>
-          </div>
-        </div>
-      )}
-    </Sheet>
-  );
-}
-

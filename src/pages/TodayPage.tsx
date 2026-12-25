@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
-import { DayContent, dayStats, type EasyMap } from '../components/DayContent';
+import { DayContent, dayStats, homeMinutes, type EasyMap } from '../components/DayContent';
+import { PlaceSwitch } from '../components/PlaceSwitch';
 import { RecoveryCheck } from '../components/RecoveryCheck';
 import { IconCheck, IconChevronRight, IconDrop, IconGear, IconPlay } from '../components/icons';
 import { toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { exportBackup } from '../lib/backup';
-import { formatLong, todayISO, type ISODate } from '../lib/dates';
+import { addDays, formatLong, todayISO, type ISODate } from '../lib/dates';
+import { homeDone, homeEasier, homeItems, homeStage, nextHomeWorkout } from '../lib/home';
 import { dayTitle, phaseLabel } from '../lib/labels';
 import { historyKey, loadKind } from '../lib/engine';
 import { phaseForWeek, program as p } from '../lib/program';
 import { href } from '../lib/route';
-import { isGym, moveSession, programEnd, programProgress, sessionsOn, weekDates, weekNumber } from '../lib/schedule';
+import { addWorkout, atHome, beforeSwitch, isGym, lastWeek, moveSession, programEnd, programProgress, sessionsOn, trainingOn, weekDates, weekNumber } from '../lib/schedule';
 import { activeSession, getSessions } from '../lib/sessions';
 import { updateSettings, type AppSettings } from '../lib/settings';
 import { backupDue, dayStatus, finishedOn, isRunDone, isWorkoutDone, lighterOffer, missedWorkout, recoveryCheckDue } from '../lib/status';
@@ -67,8 +69,11 @@ export function TodayPage({
   useEffect(() => setSelected(defaultSelected), [defaultSelected]);
 
   const inProgram = (d: ISODate) => d >= settings.startDate && d <= end;
-  const week = Math.min(Math.max(weekNumber(settings, selected), 1), p.weeks);
-  const phase = phaseForWeek(p, week);
+  // The week on the calendar, and the week of the gym program (they differ after time at home).
+  const week = Math.min(Math.max(weekNumber(settings, selected), 1), lastWeek(p, settings));
+  const training = trainingOn(settings, selected);
+  const isHome = training.place === 'home';
+  const phase = phaseForWeek(p, training.week);
   const list = inProgram(selected) ? sessionsOn(settings, selected) : [];
   const progress = Math.round(programProgress(p, settings, today) * 100);
   const isToday = selected === today;
@@ -78,16 +83,22 @@ export function TodayPage({
   const doneHere = finishedOn(sessions, selected);
   // What the next workout will lighten by itself: after a break, or where it hurt.
   const easier: [string, Easier][] =
-    isToday && status === 'during' && nextGym && !active
+    isToday && status === 'during' && nextGym && !active && !isHome
       ? p.workouts[nextGym].exercises.flatMap((ex): [string, Easier][] => {
           const kind = loadKind(ex, settings.gym);
-          const e = easierFor(p, ex, kind, historyKey(ex, kind), settings.gym, sessions, today, week);
+          const e = easierFor(p, ex, kind, historyKey(ex, kind), settings.gym, sessions, today, training.week);
           return e ? [[ex.id, e]] : [];
         })
       : [];
   const easy: EasyMap = Object.fromEntries(easier.map(([id, e]) => [id, e.reason]));
-  const breakDays = Math.max(0, ...easier.filter(([, e]) => e.reason === 'break').map(([, e]) => e.days));
-  const stats = inProgram(selected) ? dayStats(p, settings, selected, week, easy) : null;
+  const stage = homeStage(sessions);
+  const homeBreaks =
+    isToday && status === 'during' && nextGym && !active && isHome
+      ? homeItems(nextGym, settings.homeKit, stage.learning, settings.homeShort).map(({ ex }) => homeEasier(p, ex, settings.homeKit, sessions, today))
+      : [];
+  const breakDays = Math.max(0, ...[...easier.map(([, e]) => e), ...homeBreaks].map((e) => (e?.reason === 'break' ? e.days : 0)));
+  const stats = inProgram(selected) ? dayStats(p, settings, selected, easy) : null;
+  const minutes = isHome && nextGym && inProgram(selected) ? homeMinutes(p, settings, nextGym, selected) : null;
   const hasRun = list.includes('run');
   const runDone = isRunDone(runs, selected);
   const runsHere = finishedRunsOn(runs, selected);
@@ -97,12 +108,17 @@ export function TodayPage({
   const askWeek = status === 'during' && isToday && !active ? recoveryCheckDue(p, settings, sessions, today) : null;
   const missed = status === 'during' && !active ? missedWorkout(p, settings, sessions, today) : null;
   // Looking at a missed day: anything planned there and not done can come to today.
-  const missedHere = status === 'during' && inProgram(selected) && selected < today ? list.filter((k) => (k === 'run' ? !runDone : !isWorkoutDone(sessions, selected, k))) : [];
+  const missedHere = status === 'during' && inProgram(selected) && selected < today && !beforeSwitch(settings, selected) ? list.filter((k) => (k === 'run' ? !runDone : !isWorkoutDone(sessions, selected, k))) : [];
   const doToday = (from: ISODate, k: SessionKey) => {
     updateSettings((s) => moveSession(s, from, k, today, 'move'));
     setSelected(today);
     toast(`${sessionTitle(p, k)} is on today.`);
   };
+  // At home he can train on a day without a workout, unless he trained today or yesterday.
+  const offerHome =
+    isHome && isToday && status === 'during' && !active && !missed && gymToday.length === 0 && ![today, addDays(today, -1)].some((d) => finishedOn(sessions, d).length > 0)
+      ? nextHomeWorkout(sessions, today, (k) => Array.from({ length: 7 }, (_, i) => addDays(today, i + 1)).find((d) => sessionsOn(settings, d).includes(k)) ?? null)
+      : null;
   const showBackup = backupDue(settings, sessions, Date.now());
   const check = status === 'during' ? pendingCheck(p, settings, days, today, settings.kcalChecks) : null;
   const measureDue = status === 'during' && measurementDue(measurements, today);
@@ -118,7 +134,7 @@ export function TodayPage({
     action = {
       label: 'Start workout',
       run: () => {
-        if (!startWorkout(nextGym, today, weekNumber(settings, today), settings)) toast('Another workout is still open.');
+        if (!startWorkout(nextGym, today, settings)) toast('Another workout is still open.');
       },
     };
   } else if (isToday && status === 'during' && hasRun && !runDone) {
@@ -131,7 +147,7 @@ export function TodayPage({
       <div class="topbar">
         <div class="wordmark">REP COACH</div>
         <div class="topbar-right">
-          {status !== 'after' && <span class="phase-chip">{phaseLabel(phase.name)}</span>}
+          {status !== 'after' && <span class="phase-chip">{isHome ? 'At home' : phaseLabel(phase.name)}</span>}
           <a class="icon-btn" href={href('settings')} aria-label="Settings">
             <IconGear />
           </a>
@@ -151,15 +167,20 @@ export function TodayPage({
       <InstallHint />
 
       {status === 'after' ? (
-        <AfterProgram end={end} />
+        <>
+          <AfterProgram end={end} />
+          <PlaceSwitch settings={settings} sessions={sessions} runs={runs} today={today} busy={active !== null || running !== null} />
+        </>
       ) : (
         <>
           <div>
             <div class="dateline">
-              {formatLong(selected)} · Week {week} of {p.weeks}
+              {formatLong(selected)} · {isHome ? 'At home' : `Week ${Math.min(training.week, p.weeks)} of ${p.weeks}`}
             </div>
             <h1 class="title">{inProgram(selected) ? dayTitle(p, list) : 'Before you start'}</h1>
           </div>
+
+          {(isToday || status === 'before') && <PlaceSwitch settings={settings} sessions={sessions} runs={runs} today={today} busy={active !== null || running !== null} />}
 
           {status === 'before' && (
             <div class="soft-card">
@@ -227,14 +248,42 @@ export function TodayPage({
             </div>
           )}
 
+          {offerHome && (
+            <div class="soft-card offer-card">
+              <span>
+                <b>{homeDone(sessions).length === 0 ? 'Want to start today?' : 'Feel like training today?'}</b> {hasRun && !runDone ? 'There is a run today. You can do a workout first, or do it instead.' : 'No workout is planned, but you can do one.'}
+              </span>
+              <button
+                type="button"
+                class="btn-outline"
+                style="align-self:flex-start"
+                onClick={() => {
+                  updateSettings((s) => addWorkout(s, offerHome, today));
+                  toast(`${p.workouts[offerHome].name} is on today.`);
+                }}
+              >
+                Do {p.workouts[offerHome].name} today
+              </button>
+            </div>
+          )}
+
           {check && <CheckCard check={check} settings={settings} />}
 
           {(isToday || status === 'before') && <PantryReminder planned={planned} settings={settings} today={today} />}
 
           {breakDays > 0 && (
             <div class="cue-card">
-              <b>Welcome back after {breakDays} days.</b> Today is about {p.rules.break.dropPercent}% lighter, with half the sets, so you are not too sore. If it goes well, you
-              are back at your old weights next time.
+              {isHome ? (
+                <>
+                  <b>Welcome back after {breakDays} days.</b> Today is a bit easier, with half the sets, so you are not too sore. If it goes well, you are back where you were next
+                  time.
+                </>
+              ) : (
+                <>
+                  <b>Welcome back{homeDone(sessions).length ? ' to the gym' : ''} after {breakDays} days.</b> Today is about {p.rules.break.dropPercent}% lighter, with half the sets, so you are not too sore. If it goes well, you
+                  are back at your old weights next time.
+                </>
+              )}
             </div>
           )}
 
@@ -263,10 +312,10 @@ export function TodayPage({
                   class="btn-outline"
                   onClick={() => {
                     updateSettings((s) => ({ ...s, lighterWeeks: [...s.lighterWeeks, offer.week] }));
-                    toast(`Week ${offer.week} is now a lighter week.`);
+                    toast(`${offer.week === weekNumber(settings, today) ? 'This' : 'Next'} week is now a lighter week.`);
                   }}
                 >
-                  Make week {offer.week} lighter
+                  Make {offer.week === weekNumber(settings, today) ? 'this' : 'next'} week lighter
                 </button>
                 <button type="button" class="btn-plain" onClick={() => updateSettings((s) => ({ ...s, lighterDeclinedWeeks: [...s.lighterDeclinedWeeks, offer.week] }))}>
                   Not now
@@ -289,13 +338,31 @@ export function TodayPage({
           ))}
 
           <div class="card">
-            <div class="progress-head">
-              <span>{p.weeks}-week program</span>
-              <span>{status === 'before' ? 'Not started' : `${progress}%`}</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style={{ width: `${status === 'before' ? 0 : progress}%` }} />
-            </div>
+            {isHome ? (
+              <div class="progress-head">
+                <span>Workouts at home</span>
+                <span>{homeDone(sessions).length} done</span>
+              </div>
+            ) : (
+              <>
+                <div class="progress-head">
+                  <span>{p.weeks}-week program</span>
+                  <span>{status === 'before' ? 'Not started' : `${progress}%`}</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style={{ width: `${status === 'before' ? 0 : progress}%` }} />
+                </div>
+              </>
+            )}
+            {minutes && selected >= today && (
+              <div class="rir-chips choice" style="grid-template-columns:1fr 1fr;margin:8px 0" role="radiogroup" aria-label="How long">
+                {[false, true].map((short) => (
+                  <button type="button" role="radio" aria-checked={settings.homeShort === short} class={`rir-chip${settings.homeShort === short ? ' on' : ''}`} onClick={() => updateSettings((s) => ({ ...s, homeShort: short }))}>
+                    {short ? `Short, ${minutes.short} min` : `Full, ${minutes.full} min`}
+                  </button>
+                ))}
+              </div>
+            )}
             {stats && (
               <div class="stats">
                 {stats.exercises > 0 && (
@@ -314,7 +381,19 @@ export function TodayPage({
               </div>
             )}
             <div class="small muted" style="margin-top:8px">
-              {phase.name} phase, weeks {phase.fromWeek}-{phase.toWeek}: {phase.focus.toLowerCase()}.
+              {isHome ? (
+                <>
+                  {stage.learning && `Your first ${homeDone(sessions).length + stage.left} workouts are for learning the moves, with fewer sets. `}
+                  {atHome(settings) && `Your gym program waits at week ${training.week}. `}
+                  <a href={href('help', 'home')}>
+                    How it works
+                  </a>
+                </>
+              ) : (
+                <>
+                  {phase.name} phase, weeks {phase.fromWeek}-{phase.toWeek}: {phase.focus.toLowerCase()}.
+                </>
+              )}
             </div>
           </div>
 
@@ -341,7 +420,7 @@ export function TodayPage({
 
           {canLog && !restDay && <LogSummary date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 
-          <DayContent p={p} settings={settings} date={selected} week={week} runLink={runLink} easy={easy} />
+          <DayContent p={p} settings={settings} date={selected} runLink={runLink} easy={easy} />
 
           {canLog && restDay && <DailyLog date={selected} days={days} planned={planned} settings={settings} isToday={isToday} />}
 
@@ -434,7 +513,7 @@ function AfterProgram({ end }: { end: ISODate }) {
         <h1 class="title">Program complete</h1>
       </div>
       <div class="card sub">
-        All {p.weeks} weeks are done. Re-check body weight, measurements and lifts, then plan the next 12 weeks. You can also set a new start date
+        All {p.weeks} weeks are done. Check your body weight, measurements and lifts, then plan the next 12 weeks. You can also set a new start date
         in <a href={href('settings')}>Settings</a>.
       </div>
     </>

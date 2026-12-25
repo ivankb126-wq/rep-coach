@@ -17,7 +17,8 @@ import { HelpPage } from './pages/HelpPage';
 import { MealsPage } from './pages/MealsPage';
 import { loadRecipes, usePlanned } from './lib/pantry';
 import { program } from './lib/program';
-import { planPhotoUrls, savePlanPhotos } from './lib/pwa';
+import { homePhotoUrls, planPhotoUrls, savePlanPhotos } from './lib/pwa';
+import { atHome } from './lib/schedule';
 import { useSettings } from './lib/settings';
 
 export function App() {
@@ -32,9 +33,10 @@ export function App() {
   useEffect(() => onStorageBlocked(setBlocked), []);
   // The gym may have bad signal: keep the plan's photos on the phone.
   const gym = settings?.gym;
+  const home = settings !== null && atHome(settings);
   useEffect(() => {
-    if (gym) void savePlanPhotos(planPhotoUrls(program, gym));
-  }, [gym]);
+    if (gym) void savePlanPhotos([...(home ? homePhotoUrls() : []), ...planPhotoUrls(program, gym)]);
+  }, [gym, home]);
   // Pantry Planner's recipe list, so adding a recipe works without signal too.
   useEffect(() => {
     void loadRecipes().catch(() => {});

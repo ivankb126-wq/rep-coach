@@ -3,7 +3,8 @@ import { addDays, type ISODate } from './dates';
 import { formatKg, historyKey, loadKind, type GymSettings, type WorkSet } from './engine';
 import { allExercises } from './program';
 import type { RunSession } from './run';
-import { isGym, programEnd, sessionsOn, type PlanSettings } from './schedule';
+import { beforeSwitch, isGym, programEnd, sessionsOn, type PlanSettings } from './schedule';
+import { home, homeHistory, homeSetText, type HomeEntry, type HomeSet } from './home';
 import { isRunDone, isWorkoutDone } from './status';
 import type { Program, WorkoutKey } from './types';
 import { bestSet, historyFor, type WorkoutSession } from './workout';
@@ -84,16 +85,52 @@ export function sessionCounts(p: Program, s: PlanSettings, sessions: WorkoutSess
   const end = programEnd(p, s);
   for (let d = s.startDate; d <= today && d <= end; d = addDays(d, 1)) {
     const list = sessionsOn(s, d);
+    const counts = d < today && !beforeSwitch(s, d);
     for (const k of list.filter(isGym) as WorkoutKey[]) {
       const done = isWorkoutDone(sessions, d, k);
-      if (d < today || done) c.gymPlanned++;
+      if (counts || done) c.gymPlanned++;
       if (done) c.gymDone++;
     }
     if (list.includes('run')) {
       const done = isRunDone(runs, d);
-      if (d < today || done) c.runsPlanned++;
+      if (counts || done) c.runsPlanned++;
       if (done) c.runsDone++;
     }
   }
   return c;
+}
+
+const homeText = (id: string, x: HomeSet) => {
+  const ex = home.exercises.find((e) => e.id === id);
+  return ex ? homeSetText(ex, { level: x.level, weightKg: x.kg, reps: x.reps }) : '';
+};
+
+/** The set that shows the session: most reps on the hardest version he used. */
+function homeBest(id: string, sets: HomeSet[]): HomeSet {
+  const levels = home.exercises.find((e) => e.id === id)?.levels.map((l) => l.id) ?? [];
+  return [...sets].sort((a, b) => levels.indexOf(b.level) - levels.indexOf(a.level) || b.kg - a.kg || b.reps - a.reps)[0] as HomeSet;
+}
+
+/** First and latest best set of each home exercise. Never compared with the gym weights. */
+export function homeRows(sessions: WorkoutSession[]): LiftRow[] {
+  return home.exercises.flatMap((ex): LiftRow[] => {
+    const h = homeHistory(sessions, ex.id);
+    const first = h[0];
+    const last = h[h.length - 1];
+    if (!first || !last) return [];
+    return [{ id: ex.id, name: ex.name, from: homeText(ex.id, homeBest(ex.id, first.sets)), to: homeText(ex.id, homeBest(ex.id, last.sets)), sessions: h.length }];
+  });
+}
+
+/** Right vs left arm on the one-arm home exercises. */
+export function homeArmRows(sessions: WorkoutSession[]): ArmRow[] {
+  return home.exercises
+    .filter((e) => e.side === 'oneArm')
+    .flatMap((ex): ArmRow[] => {
+      const h = homeHistory(sessions, ex.id);
+      const first = h[0];
+      const last = h[h.length - 1] as HomeEntry;
+      if (!first) return [];
+      return [{ id: ex.id, name: ex.name, rightFrom: homeText(ex.id, homeBest(ex.id, first.sets)), rightTo: homeText(ex.id, homeBest(ex.id, last.sets)), leftTo: last.leftSets.length ? homeText(ex.id, homeBest(ex.id, last.leftSets)) : null }];
+    });
 }

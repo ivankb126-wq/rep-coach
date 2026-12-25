@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { imageUrl } from './dataset';
 import { loadKind, type GymSettings } from './engine';
 import { shownExercise } from './guides';
+import { home } from './home';
 import { allExercises } from './program';
 import type { Program } from './types';
 
@@ -89,6 +90,12 @@ export function keepStorage() {
 /** Both photos of every plan exercise, in the version this gym uses (Smith machine squat, for example). */
 export function planPhotoUrls(p: Program, gym: GymSettings): string[] {
   const ids = allExercises(p).map((ex) => shownExercise(ex, loadKind(ex, gym)).datasetId);
+  return [...new Set(ids)].flatMap((id) => [imageUrl(id, 0), imageUrl(id, 1)]);
+}
+
+/** Both photos of every home exercise that has them. */
+export function homePhotoUrls(): string[] {
+  const ids = home.exercises.flatMap((e) => e.levels.map((l) => l.datasetId)).filter((id): id is string => id !== undefined);
   return [...new Set(ids)].flatMap((id) => [imageUrl(id, 0), imageUrl(id, 1)]);
 }
 

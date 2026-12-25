@@ -3,8 +3,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { IconBack, IconChevronDown } from '../components/icons';
 import { toast } from '../components/ui';
 import { beep, unlockAudio } from '../lib/device';
+import { BottleTips } from '../components/HomeParts';
+import { home } from '../lib/home';
+import { atHome } from '../lib/schedule';
 import { program as p } from '../lib/program';
-import { countSavedPhotos, isInstalled, isOfflineReady, planPhotoUrls, savePlanPhotos } from '../lib/pwa';
+import { countSavedPhotos, isInstalled, isOfflineReady, homePhotoUrls, planPhotoUrls, savePlanPhotos } from '../lib/pwa';
 import { goBack, href } from '../lib/route';
 import type { AppSettings } from '../lib/settings';
 
@@ -32,7 +35,7 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
       </div>
       <h1 class="title">Help</h1>
 
-      <Topic title={installed ? 'Installed on your Home Screen' : 'Put Rep Coach on your Home Screen'} open={!installed || param === 'install'}>
+      <Topic title={installed ? 'Installed on your Home Screen' : 'Put Rep Coach on your Home Screen'} open={param === 'install' || (!installed && param === '')}>
         {installed ? (
           <p>Done: you opened Rep Coach from its own icon.</p>
         ) : (
@@ -105,6 +108,39 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
         </p>
         <p>
           <b>Machine busy?</b> Tap "All exercises, skip or change order" to do another one first, or swap the exercise.
+        </p>
+      </Topic>
+
+      <Topic title="Training at home" open={param === 'home'}>
+        <p>
+          On Today, tap Home. Choose <b>At home from today</b>, or <b>Only today</b> for one day. The days and muscles stay the same, and your gym program waits. Runs, food and
+          weigh-ins carry on.
+        </p>
+        <ul>
+          <li>
+            <b>Versions instead of kilos.</b> Most exercises have easier and harder versions. When every set reaches the top of the rep range in{' '}
+            {home.sessionsToStepUp} workouts in a row, the app gives you the next version. With a backpack or bottle it adds a little weight first.
+          </li>
+          <li>
+            <b>Your first {home.learn.workouts} workouts</b> have {home.learn.sets} sets, and you stop with about {home.learn.rir} reps left. If a set is very easy or too hard, the next one changes
+            straight away.
+          </li>
+          <li>
+            <b>Short on time?</b> Choose Short on Today. It keeps the first {home.shortExercises} exercises, which train the most muscle.
+          </li>
+          <li>
+            <b>Back and biceps</b> are the hardest to train at home. A band with a door anchor or a pull-up bar helps most. Tick it in Settings when you have one.
+          </li>
+          <li>
+            <b>Back at the gym:</b> tap Gym on Today. Home workouts do not change your gym weights.
+          </li>
+        </ul>
+        <p>
+          <b>Weights from bottles:</b>
+        </p>
+        <BottleTips />
+        <p>
+          <b>Leave these out:</b> rows under a table, hanging on a towel over a door, and dips on a chair. They can slip or tip, or strain your arms and shoulders.
         </p>
       </Topic>
 
@@ -194,7 +230,7 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
 }
 
 function OfflineStatus({ settings }: { settings: AppSettings }) {
-  const urls = planPhotoUrls(p, settings.gym);
+  const urls = [...new Set([...(atHome(settings) ? homePhotoUrls() : []), ...planPhotoUrls(p, settings.gym)])];
   const key = urls.join();
   const [saved, setSaved] = useState<number | null>(null);
   const ready = isOfflineReady();

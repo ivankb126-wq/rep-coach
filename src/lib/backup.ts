@@ -4,6 +4,7 @@ import { replaceAll } from './db';
 import { program } from './program';
 import { cleanDays, cleanMeasurements, type DayLogs, type Measurement } from './body';
 import { DAYS_KEY, getDays, getMeasurements, loadDays, loadMeasurements, MEASUREMENTS_KEY } from './log';
+import { homeExercise } from './home';
 import { cleanPlanned, getPlanned, loadPlanned, PANTRY_KEY, type PlannedMeal } from './pantry';
 import type { RunSession } from './run';
 import { getRuns, loadRuns, looksLikeRun, RUNS_KEY } from './runs';
@@ -13,7 +14,8 @@ import type { WorkoutSession } from './workout';
 
 export interface Backup {
   app: 'rep-coach';
-  version: 1;
+  /** 2: has workouts done at home, which older versions can't show. */
+  version: 1 | 2;
   exportedAt: string;
   settings: AppSettings;
   sessions: WorkoutSession[];
@@ -37,7 +39,7 @@ export interface BackupData {
 }
 
 export function buildBackup(settings: AppSettings, sessions: WorkoutSession[], now: Date, runs: RunSession[] = [], days: DayLogs = {}, measurements: Measurement[] = [], planned: PlannedMeal[] = []): Backup {
-  return { app: 'rep-coach', version: 1, exportedAt: now.toISOString(), settings, sessions, runs, days, measurements, planned };
+  return { app: 'rep-coach', version: sessions.some((s) => s.place === 'home') ? 2 : 1, exportedAt: now.toISOString(), settings, sessions, runs, days, measurements, planned };
 }
 
 function looksLikeSession(s: unknown): s is WorkoutSession {
@@ -49,7 +51,7 @@ function looksLikeSession(s: unknown): s is WorkoutSession {
     typeof x.startedAt === 'number' &&
     (x.workout === 'A' || x.workout === 'B' || x.workout === 'C') &&
     Array.isArray(x.exercises) &&
-    x.exercises.every((e) => e && typeof e.exerciseId === 'string' && Array.isArray(e.steps) && Array.isArray(e.sets))
+    x.exercises.every((e) => e && typeof e.exerciseId === 'string' && Array.isArray(e.steps) && Array.isArray(e.sets) && (e.kind === 'home' ? x.place === 'home' && !!e.home && !!homeExercise(e.exerciseId) : true))
   );
 }
 
@@ -63,7 +65,7 @@ export function parseBackup(text: string): BackupData {
   }
   const d = data as Partial<Backup>;
   if (!d || d.app !== 'rep-coach' || !Array.isArray(d.sessions)) throw new Error('This file is not a Rep Coach backup.');
-  if (typeof d.version === 'number' && d.version > 1) throw new Error('This backup comes from a newer version of the app. Update the app first.');
+  if (typeof d.version === 'number' && d.version > 2) throw new Error('This backup comes from a newer version of the app. Update the app first.');
   const runs = Array.isArray(d.runs) ? d.runs.filter(looksLikeRun) : [];
   return { settings: cleanSettings(program, d.settings), sessions: d.sessions.filter(looksLikeSession), runs, days: cleanDays(d.days), measurements: cleanMeasurements(d.measurements), planned: cleanPlanned(d.planned) };
 }

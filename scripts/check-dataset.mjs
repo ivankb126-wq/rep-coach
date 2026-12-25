@@ -18,6 +18,8 @@ for (const w of Object.values(program.workouts)) {
     for (const a of e.altDatasetIds ?? []) use(a, `${e.id} (Smith)`);
   }
 }
+const home = JSON.parse(readFileSync(new URL('../data/home.json', import.meta.url), 'utf8'));
+for (const e of home.exercises) for (const l of e.levels) if (l.datasetId) use(l.datasetId, `${e.id} ${l.id}`);
 for (const g of guides) for (const s of g.swaps) use(s.datasetId, `${g.id} swap`);
 
 let dataset;

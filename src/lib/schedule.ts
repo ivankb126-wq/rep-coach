@@ -1,6 +1,22 @@
 import { addDays, daysBetween, formatShort, mondayOf, weekdayIndex, weekdayName, type ISODate } from './dates';
 import { DAY_KEYS, type Program, type SessionKey } from './types';
 
+export type Place = 'gym' | 'home';
+
+/**
+ * Where he trains from a Monday on. The gym program only moves on in gym weeks; at home it waits.
+ * Runs, food and weigh-ins keep counting from the start date.
+ */
+export interface Segment {
+  /** Monday of the first week. */
+  from: ISODate;
+  /** The day he switched. Earlier days of that week are not counted as missed. */
+  since: ISODate;
+  place: Place;
+  /** Gym: program week of the first week (0 = a few days before week 1). Home: the program week that waits. */
+  week: number;
+}
+
 /** What the user has changed about the plan. Stored on the device. */
 export interface PlanSettings {
   /** Monday of week 1. */
@@ -11,6 +27,10 @@ export interface PlanSettings {
   overrides: Record<ISODate, SessionKey[]>;
   /** Weekly days used earlier: each template counts for the dates before `before`. Oldest first. */
   pastTemplates?: PastTemplate[];
+  /** Changes between gym and home, oldest first. None: always the gym. */
+  segments?: Segment[];
+  /** Single days in the other place. */
+  placeDays?: Record<ISODate, Place>;
 }
 
 export interface PastTemplate {
@@ -50,7 +70,7 @@ export function templateStartsOn(s: PlanSettings, today: ISODate): ISODate | nul
   return last && last.before > today ? last.before : null;
 }
 
-/** Program week for a date: 1-based. 0 or less is before the start, above `weeks` is after the end. */
+/** Week for a date on the calendar, from the start date: 1-based. Without time at home this is the program week. */
 export function weekNumber(s: PlanSettings, date: ISODate): number {
   return Math.floor(daysBetween(s.startDate, date) / 7) + 1;
 }
@@ -61,13 +81,105 @@ export function weekDates(s: PlanSettings, week: number): ISODate[] {
 }
 
 export function programEnd(p: Program, s: PlanSettings): ISODate {
-  return addDays(s.startDate, p.weeks * 7 - 1);
+  const last = lastSegment(s);
+  if (!last) return addDays(s.startDate, p.weeks * 7 - 1);
+  // At home there is no end: the program waits.
+  if (last.place === 'home') return addDays(last.from, 7 * MAX_WEEKS - 1);
+  return addDays(last.from, (p.weeks - last.week + 1) * 7 - 1);
 }
 
-/** Share of the program done, 0..1, counting the given day as done. */
+/** Longest calendar the app counts (10 years). */
+export const MAX_WEEKS = 520;
+
+/** Last week on the calendar: 12, plus the weeks at home. */
+export function lastWeek(p: Program, s: PlanSettings): number {
+  return Math.min(MAX_WEEKS, weekNumber(s, programEnd(p, s)));
+}
+
+const lastSegment = (s: PlanSettings): Segment | undefined => s.segments?.[s.segments.length - 1];
+
+/** Whether he trains at home from now on (one day in the gym does not change that). */
+export function atHome(s: PlanSettings): boolean {
+  return lastSegment(s)?.place === 'home';
+}
+
+export interface Training {
+  place: Place;
+  /** Week of the gym program, 1 to 12. At home: the week that waits. */
+  week: number;
+  /** Days before this one in the same week are not missed: he had not switched yet. */
+  since: ISODate | null;
+}
+
+/** Where he trains on a date, and the gym program week that counts for it. */
+export function trainingOn(s: PlanSettings, date: ISODate): Training {
+  const seg = [...(s.segments ?? [])].reverse().find((x) => x.from <= date);
+  const gymWeek = !seg ? weekNumber(s, date) : seg.place === 'home' ? seg.week : seg.week + Math.floor(daysBetween(seg.from, date) / 7);
+  return { place: s.placeDays?.[date] ?? seg?.place ?? 'gym', week: Math.max(1, gymWeek), since: seg?.since ?? null };
+}
+
+/** Days before the switch in the week he switched: nothing there was missed. */
+export function beforeSwitch(s: PlanSettings, date: ISODate): boolean {
+  const { since } = trainingOn(s, date);
+  return since !== null && date < since;
+}
+
+export interface GymDone {
+  date: ISODate;
+  /** Program week of that workout. */
+  week: number;
+}
+
+/**
+ * The gym week to go back to: the last one trained, done again. After 2 gym weeks or fewer, 12 weeks away,
+ * or a finished program: week 1.
+ */
+export function resumeWeek(p: Program, s: PlanSettings, gymDone: GymDone[], today: ISODate): number {
+  const last = gymDone.filter((x) => x.date >= s.startDate && x.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
+  if (!last) return 1;
+  if (mondayOf(last.date) === mondayOf(today)) return Math.min(p.weeks, last.week);
+  if (last.week <= 2 || last.week >= p.weeks || daysBetween(last.date, today) > 84) return 1;
+  return last.week;
+}
+
+/** Back at the gym from Wednesday on, without a gym workout that week: these days are extra, and the week he goes back to starts on Monday. */
+export function lateReturn(gymDone: GymDone[], today: ISODate): boolean {
+  return weekdayIndex(today) >= 2 && !gymDone.some((x) => x.date >= mondayOf(today) && x.date <= today);
+}
+
+/** From today on: train at home, or go back to the gym. `anyDone`: a workout or run finished since the start date. */
+export function switchPlace<T extends PlanSettings>(p: Program, s: T, to: Place, today: ISODate, gymDone: GymDone[], anyDone: boolean): T {
+  const monday = mondayOf(today);
+  const placeDays = Object.fromEntries(Object.entries(s.placeDays ?? {}).filter(([d]) => d < today));
+  const week = resumeWeek(p, s, gymDone, today);
+  const seg: Segment = { from: monday, since: today, place: to, week: to === 'gym' && lateReturn(gymDone, today) ? week - 1 : week };
+  if (!anyDone) return { ...s, startDate: monday, segments: [seg], placeDays, overrides: {} };
+  return { ...s, segments: [...(s.segments ?? []).filter((x) => x.from < monday), seg], placeDays };
+}
+
+/** Only this day in the other place. */
+export function setPlaceDay<T extends PlanSettings>(s: T, date: ISODate, to: Place): T {
+  const placeDays = { ...s.placeDays };
+  delete placeDays[date];
+  if (trainingOn({ ...s, placeDays }, date).place !== to) placeDays[date] = to;
+  return { ...s, placeDays };
+}
+
+/** Put a workout on a day that has none: it moves here from later this week, or is added. */
+export function addWorkout<T extends PlanSettings>(s: T, k: SessionKey, today: ISODate): T {
+  const later = weekdayIndex(today) < 6 ? Array.from({ length: 6 - weekdayIndex(today) }, (_, i) => addDays(today, i + 1)) : [];
+  const from = later.find((d) => sessionsOn(s, d).includes(k));
+  if (from) return moveSession(s, from, k, today, 'move');
+  const overrides = { ...s.overrides };
+  setOverride(overrides, s, today, sortSessions([...sessionsOn(s, today), k]));
+  return { ...s, overrides };
+}
+
+/** Share of the gym program done, 0..1, counting the given day as done. Weeks at home do not count. */
 export function programProgress(p: Program, s: PlanSettings, date: ISODate): number {
   const total = p.weeks * 7;
-  const done = daysBetween(s.startDate, date) + 1;
+  const seg = lastSegment(s);
+  const done = !seg ? daysBetween(s.startDate, date) + 1 : (seg.week - 1) * 7 + (seg.place === 'home' ? 0 : daysBetween(seg.from, date) + 1);
   return Math.min(1, Math.max(0, done / total));
 }
 
@@ -139,6 +251,7 @@ export function warningsFor(s: PlanSettings, dates: ISODate[], withDayBefore = t
   dates.forEach((date, i) => {
     const today = sessionsOn(s, date);
     const gymToday = today.filter(isGym).length;
+    if (beforeSwitch(s, date)) return;
     if (gymToday >= 2) {
       out.push({ date, kind: 'twoGymSameDay', text: `Two gym workouts on ${weekdayName(date)} ${formatShort(date)}. Spread them out if you can.` });
     }
@@ -146,7 +259,7 @@ export function warningsFor(s: PlanSettings, dates: ISODate[], withDayBefore = t
       out.push({ date, kind: 'runOnGymDay', text: `Gym and run on ${weekdayName(date)}: lift first, then run (or keep them 6 hours apart).` });
     }
     const prev = i > 0 ? dates[i - 1] : withDayBefore ? addDays(date, -1) : undefined;
-    if (prev && gymToday >= 1 && sessionsOn(s, prev).some(isGym)) {
+    if (prev && gymToday >= 1 && !beforeSwitch(s, prev) && sessionsOn(s, prev).some(isGym)) {
       out.push({
         date,
         kind: 'gymBackToBack',

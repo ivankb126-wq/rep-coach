@@ -2,14 +2,16 @@
 // app shows the right state straight away when reopened (spec 1).
 import { addRest, buildSteps, historyKey, loadKind, startRest, type Step } from './engine';
 import { guideFor } from './guides';
+import { easierPos, harderPos, homeExercise, homeHint, homeHistory, levelOf, newHomeSession, suggestHome, type HomePos, type HomeSuggestion } from './home';
 import { program as p } from './program';
 import { activeSession, getSessions, newId, saveSession, deleteSession } from './sessions';
 import type { AppSettings } from './settings';
 import type { ISODate } from './dates';
-import type { WorkoutKey } from './types';
+import { trainingOn, weekNumber } from './schedule';
+import type { Range, WorkoutKey } from './types';
 import { SIP_ML } from './water';
 import { currentStep, easierFor, halfSets, historyFor, isExerciseDone, newSession, nextOpenExercise, moveWarmup, restAfterLogging, type LoggedSet, type SuggestContext, type WorkoutSession } from './workout';
-import { exerciseById, swapHistoryKey } from './workout';
+import { exerciseById, isGymExercise, progressionHint, suggestFor, swapHistoryKey, type SessionExercise, type StepSuggestion } from './workout';
 
 function copy(s: WorkoutSession): WorkoutSession {
   return structuredClone(s);
@@ -19,8 +21,8 @@ export function goToWorkout() {
   location.hash = '#/workout';
 }
 
-/** Start (or continue) a workout. Returns false if another workout is still open. */
-export function startWorkout(workout: WorkoutKey, date: ISODate, week: number, settings: AppSettings): boolean {
+/** Start (or continue) a workout, at home or in the gym as set for that day. Returns false if another workout is still open. */
+export function startWorkout(workout: WorkoutKey, date: ISODate, settings: AppSettings): boolean {
   const open = activeSession();
   if (open) {
     if (open.workout === workout && open.date === date) {
@@ -29,29 +31,26 @@ export function startWorkout(workout: WorkoutKey, date: ISODate, week: number, s
     }
     return false;
   }
-  const s = newSession(
-    p,
-    workout,
-    date,
-    week,
-    {
-      extraRightArm: settings.extraRightArmSet,
-      lighter: settings.lighterWeeks.includes(week),
-      gym: settings.gym,
-      rest: { compound: settings.restCompoundSec, isolation: settings.restIsolationSec },
-      sessions: getSessions(),
-    },
-    Date.now(),
-    newId(),
+  const calendarWeek = weekNumber(settings, date);
+  const training = trainingOn(settings, date);
+  const shared = {
+    extraRightArm: settings.extraRightArmSet,
+    lighter: settings.lighterWeeks.includes(calendarWeek),
+    rest: { compound: settings.restCompoundSec, isolation: settings.restIsolationSec },
+    sessions: getSessions(),
+  };
+  saveSession(
+    training.place === 'home'
+      ? newHomeSession(p, workout, date, calendarWeek, { ...shared, kit: settings.homeKit, short: settings.homeShort }, Date.now(), newId())
+      : newSession(p, workout, date, training.week, { ...shared, gym: settings.gym }, Date.now(), newId()),
   );
-  saveSession(s);
   goToWorkout();
   return true;
 }
 
 export function contextFor(s: WorkoutSession, exIndex: number, settings: AppSettings): SuggestContext {
   const se = s.exercises[exIndex];
-  if (!se) throw new Error('No such exercise');
+  if (!se || !isGymExercise(se)) throw new Error('No such gym exercise');
   return {
     p,
     ex: exerciseById(p, se.exerciseId),
@@ -63,8 +62,61 @@ export function contextFor(s: WorkoutSession, exIndex: number, settings: AppSett
   };
 }
 
+/** Name, target and suggested numbers for a step, at home or in the gym. */
+export interface StepInfo {
+  name: string;
+  range: Range;
+  sug: StepSuggestion | null;
+  home: HomeSuggestion | null;
+}
+
+export function stepInfo(s: WorkoutSession, exIndex: number, settings: AppSettings, step: Step | undefined, gymName: (se: SessionExercise) => string): StepInfo {
+  const se = s.exercises[exIndex] as SessionExercise;
+  if (se.kind === 'home') {
+    const h = homeStep(s, exIndex, settings, step ?? { kind: 'work', set: 1, of: 1 });
+    return { name: h.level.name, range: h.range, sug: null, home: h };
+  }
+  const ex = exerciseById(p, se.exerciseId);
+  return { name: gymName(se), range: ex.reps, sug: step ? suggestFor(contextFor(s, exIndex, settings), step) : null, home: null };
+}
+
+export function homeStep(s: WorkoutSession, exIndex: number, settings: AppSettings, step: Step): HomeSuggestion {
+  const se = s.exercises[exIndex] as SessionExercise;
+  return suggestHome(s, se, step, settings.homeKit, homeHistory(getSessions(), se.exerciseId, s.id));
+}
+
+/** What the last set means for the next one, or for next time. */
+export function hintFor(s: WorkoutSession, exIndex: number, settings: AppSettings): string | null {
+  const se = s.exercises[exIndex] as SessionExercise;
+  if (se.kind === 'home') return homeHint(s, se, settings.homeKit, homeHistory(getSessions(), se.exerciseId, s.id));
+  return progressionHint(contextFor(s, exIndex, settings));
+}
+
+/** The version one step easier and one step harder than the one on screen. */
+export function homeChoices(s: WorkoutSession, exIndex: number, settings: AppSettings, now: HomePos): { easier: HomePos | null; harder: HomePos | null } {
+  const se = s.exercises[exIndex] as SessionExercise;
+  const ex = homeExercise(se.exerciseId);
+  if (!ex) return { easier: null, harder: null };
+  const h = homeHistory(getSessions(), se.exerciseId, s.id);
+  const load = levelOf(ex, now.level).load;
+  // The weight has its own buttons, so these go to the next version, not to the next kilo.
+  const lowest = load ? { level: now.level, kg: load.step } : now;
+  const highest = load ? { level: now.level, kg: load.max } : now;
+  return { easier: easierPos(ex, settings.homeKit, lowest, h), harder: harderPos(ex, settings.homeKit, highest, h) };
+}
+
+/** Change the version from the next set on. */
+export function pickHome(s: WorkoutSession, exIndex: number, pos: HomePos) {
+  const next = copy(s);
+  const se = next.exercises[exIndex];
+  if (!se?.home) return;
+  const at = se.sets.filter((x) => x.kind === 'work' && x.side !== 'left').length;
+  se.home = { ...se.home, pick: { level: pos.level, kg: pos.kg, at } };
+  saveSession(next);
+}
+
 /** Log the step on screen and start the rest timer if one follows. */
-export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; reps?: number; rir?: number; guess?: number }) {
+export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; reps?: number; rir?: number; guess?: number; level?: string }) {
   const next = copy(s);
   const exIndex = next.current;
   const se = next.exercises[exIndex];
@@ -80,6 +132,7 @@ export function logCurrentStep(s: WorkoutSession, values: { weightKg?: number; r
   if (values.reps !== undefined) logged.reps = values.reps;
   if (values.rir !== undefined) logged.rir = values.rir;
   if (values.guess !== undefined) logged.guess = values.guess;
+  if (values.level !== undefined) logged.level = values.level;
   se.sets.push(logged);
 
   const restSec = restAfterLogging(p, next, exIndex, step);
@@ -207,7 +260,7 @@ export function discardWorkout(s: WorkoutSession) {
 /** True while nothing but the bike warm-up has been logged, so the exercise can still be swapped. */
 export function canSwap(s: WorkoutSession, exIndex: number): boolean {
   const se = s.exercises[exIndex];
-  return !!se && !isExerciseDone(se) && se.sets.every((x) => x.kind === 'bike');
+  return !!se && isGymExercise(se) && !isExerciseDone(se) && se.sets.every((x) => x.kind === 'bike');
 }
 
 /** Swap an exercise for today (or back to the plan with null). Same sets and reps; its own history. */

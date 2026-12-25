@@ -2,7 +2,7 @@
 import { addDays, daysBetween, type ISODate } from './dates';
 import { historyKey, loadKind } from './engine';
 import { allExercises } from './program';
-import { isGym, programEnd, sessionsOn, weekDates, weekNumber } from './schedule';
+import { beforeSwitch, isGym, lastWeek, programEnd, sessionsOn, weekDates, weekNumber } from './schedule';
 import type { AppSettings } from './settings';
 import type { RunSession } from './run';
 import type { Program, WorkoutKey } from './types';
@@ -28,7 +28,7 @@ export function dayStatus(settings: AppSettings, sessions: WorkoutSession[], dat
   const gymDone = gym.every((k) => isWorkoutDone(sessions, date, k));
   const runDone = !list.includes('run') || isRunDone(runs, date);
   if (gymDone && runDone) return 'done';
-  return date < today ? 'missed' : undefined;
+  return date < today && !beforeSwitch(settings, date) ? 'missed' : undefined;
 }
 
 export interface MissedWorkout {
@@ -50,7 +50,7 @@ export function missedWorkout(p: Program, settings: AppSettings, sessions: Worko
   if (sessionsOn(settings, today).some(isGym) || finishedOn(sessions, today).length > 0) return null;
   for (let back = CATCH_UP_DAYS; back >= 1; back--) {
     const date = addDays(today, -back);
-    if (date < settings.startDate) continue;
+    if (date < settings.startDate || beforeSwitch(settings, date)) continue;
     for (const k of sessionsOn(settings, date).filter(isGym) as WorkoutKey[]) {
       const doneSince = sessions.some((s) => s.workout === k && s.finishedAt !== undefined && s.date >= date && s.date <= today);
       const plannedAgain = Array.from({ length: back + 2 }, (_, i) => addDays(date, i + 1)).some((d) => sessionsOn(settings, d).includes(k));
@@ -87,7 +87,7 @@ export interface LighterOffer {
  */
 export function lighterOffer(p: Program, settings: AppSettings, sessions: WorkoutSession[], today: ISODate): LighterOffer | null {
   const week = weekNumber(settings, today);
-  if (week < 1 || week > p.weeks) return null;
+  if (week < 1 || week > lastWeek(p, settings)) return null;
   const stalled = stalledIn(p, settings, sessions, weekDates(settings, week)).length;
   const pain = settings.jointPainDate !== null && daysBetween(settings.jointPainDate, today) >= 0 && daysBetween(settings.jointPainDate, today) < 7;
   const signs = settings.weekChecks.find((c) => c.week === week - 1)?.yes.length ?? 0;
@@ -99,7 +99,7 @@ export function lighterOffer(p: Program, settings: AppSettings, sessions: Workou
   // Last week's tiredness says nothing about next week.
   if (!gymLeft && !stuck && !pain) return null;
   const target = gymLeft ? week : week + 1;
-  if (target > p.weeks) return null;
+  if (target > lastWeek(p, settings)) return null;
   if (settings.lighterWeeks.includes(target) || settings.lighterDeclinedWeeks.includes(target)) return null;
   return { week: target, reason: pain ? 'pain' : tired && gymLeft ? 'tired' : 'stalls', stalled };
 }
@@ -107,7 +107,7 @@ export function lighterOffer(p: Program, settings: AppSettings, sessions: Workou
 /** The week to ask the recovery questions about: last week, if he trained then, until this week's first workout. */
 export function recoveryCheckDue(p: Program, settings: AppSettings, sessions: WorkoutSession[], today: ISODate): number | null {
   const week = weekNumber(settings, today);
-  if (week < 2 || week > p.weeks || settings.weekChecks.some((c) => c.week === week - 1)) return null;
+  if (week < 2 || week > lastWeek(p, settings) || settings.weekChecks.some((c) => c.week === week - 1)) return null;
   const trained = (w: number) => weekDates(settings, w).some((d) => finishedOn(sessions, d).length > 0);
   return trained(week - 1) && !trained(week) ? week - 1 : null;
 }

@@ -1,16 +1,19 @@
 import { addDays, formatLong, type ISODate } from '../lib/dates';
 import { dayTitle } from '../lib/labels';
 import { describeRun, phaseForWeek, runForWeek, summarizeWorkout } from '../lib/program';
-import { runIndexInWeek, sessionsOn, type PlanSettings } from '../lib/schedule';
+import { home, homeEasier, homeHistory, homeItems, homeStage, levelOf, planHome, summarizeHome, type HomeItem, type HomeKit, type HomeLevel } from '../lib/home';
+import { lighterSets } from '../lib/engine';
+import { getSessions } from '../lib/sessions';
+import { runIndexInWeek, sessionsOn, trainingOn, weekNumber, type PlanSettings } from '../lib/schedule';
 import type { Program, SessionKey, WorkoutKey } from '../lib/types';
 import { ExerciseRow } from './ExerciseRow';
+import { HomeRow } from './HomeParts';
 import { IconDrop, IconWalk } from './icons';
 
 interface Props {
   p: Program;
-  settings: PlanSettings & { extraRightArmSet: boolean; lighterWeeks: number[] };
+  settings: PlanSettings & { extraRightArmSet: boolean; lighterWeeks: number[]; homeKit: HomeKit; homeShort: boolean };
   date: ISODate;
-  week: number;
   /** Today, with the run still to do while the main button is for the gym: show a link to the run timer. */
   runLink?: boolean;
   easy?: EasyMap;
@@ -26,8 +29,30 @@ export interface DayStats {
   minutesMax?: number;
 }
 
+/** The home workout as it would be done on a date: exercises, sets after halving, and the version he is on. */
+function homeDay(p: Program, settings: Props['settings'], k: WorkoutKey, date: ISODate, lighter: boolean, short = settings.homeShort) {
+  const sessions = getSessions();
+  const stage = homeStage(sessions);
+  const levels: Record<string, HomeLevel> = {};
+  const items = homeItems(k, settings.homeKit, stage.learning, short).map((it): HomeItem => {
+    const easy = homeEasier(p, it.ex, settings.homeKit, sessions, date);
+    const pos = easy?.pos ?? planHome(it.ex, settings.homeKit, homeHistory(sessions, it.ex.id), it.sets).pos;
+    levels[it.ex.id] = levelOf(it.ex, pos.level);
+    return { ex: it.ex, sets: lighter || easy ? lighterSets(p, it.sets) : it.sets };
+  });
+  return { stage, items, sum: summarizeHome(p, items, levels, settings.extraRightArmSet, false, stage.learning || lighter) };
+}
+
+/** Minutes of the full and the short home workout, for the choice on Today. */
+export function homeMinutes(p: Program, settings: Props['settings'], k: WorkoutKey, date: ISODate): { full: number; short: number } {
+  const lighter = settings.lighterWeeks.includes(weekNumber(settings, date));
+  return { full: homeDay(p, settings, k, date, lighter, false).sum.minutes, short: homeDay(p, settings, k, date, lighter, true).sum.minutes };
+}
+
 /** Totals for the day's sessions, for the stats line (spec 8 Today). */
-export function dayStats(p: Program, settings: Props['settings'], date: ISODate, week: number, easy: EasyMap = {}): DayStats | null {
+export function dayStats(p: Program, settings: Props['settings'], date: ISODate, easy: EasyMap = {}): DayStats | null {
+  const week = Math.max(1, weekNumber(settings, date));
+  const training = trainingOn(settings, date);
   const list = sessionsOn(settings, date);
   if (list.length === 0) return null;
   let exercises = 0;
@@ -40,7 +65,10 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
       minutes += run.totalMin.min;
       minutesMax += run.totalMin.max;
     } else {
-      const s = summarizeWorkout(p, p.workouts[k], week, settings.extraRightArmSet, settings.lighterWeeks.includes(week), Object.keys(easy));
+      const s =
+        training.place === 'home'
+          ? homeDay(p, settings, k, date, settings.lighterWeeks.includes(week)).sum
+          : summarizeWorkout(p, p.workouts[k], training.week, settings.extraRightArmSet, settings.lighterWeeks.includes(week), Object.keys(easy));
       exercises += s.exercises;
       hardSets += s.hardSets;
       minutes += s.minutes;
@@ -50,7 +78,12 @@ export function dayStats(p: Program, settings: Props['settings'], date: ISODate,
   return { exercises, hardSets, minutes, ...(minutesMax !== minutes ? { minutesMax } : {}) };
 }
 
-export function DayContent({ p, settings, date, week, runLink, easy = {} }: Props) {
+export function DayContent({ p, settings, date, runLink, easy = {} }: Props) {
+  const week = Math.max(1, weekNumber(settings, date));
+  const training = trainingOn(settings, date);
+  const isHome = training.place === 'home';
+  const lighter = settings.lighterWeeks.includes(week);
+  const stage = homeStage(getSessions());
   const list = sessionsOn(settings, date);
   const gym = list.filter((k): k is WorkoutKey => k !== 'run');
   const hasRun = list.includes('run');
@@ -65,18 +98,41 @@ export function DayContent({ p, settings, date, week, runLink, easy = {} }: Prop
           <div class="water-card">
             <IconDrop />
             <div>
-              <b>Before you go:</b> {p.hydration.beforeTraining.replace(/^About/, 'about')}
+              <b>{isHome ? 'Before you start:' : 'Before you go:'}</b> {p.hydration.beforeTraining.replace(/^About/, 'about')}
             </div>
           </div>
           <div class="soft-card">
-            <b>Effort this week:</b> {settings.lighterWeeks.includes(week) ? 'easier than usual. Stop every set with a few reps to spare.' : phaseForWeek(p, week).effort}
+            <b>{isHome ? 'Effort:' : 'Effort this week:'}</b> {lighter ? 'easier than usual. Stop every set with a few reps to spare.' : isHome ? (stage.learning ? home.learn : home.build).effort : phaseForWeek(p, training.week).effort}
           </div>
         </>
       )}
       {gym.map((k) => (
-        <WorkoutList key={k} p={p} k={k} week={week} extraRightArm={settings.extraRightArmSet} lighter={settings.lighterWeeks.includes(week)} easy={easy} showTitle={multi} />
+        isHome ? (
+          <HomeList key={k} p={p} settings={settings} k={k} date={date} lighter={lighter} showTitle={multi} />
+        ) : (
+          <WorkoutList key={k} p={p} k={k} week={training.week} extraRightArm={settings.extraRightArmSet} lighter={lighter} easy={easy} showTitle={multi} />
+        )
       ))}
       {hasRun && <RunCard p={p} settings={settings} date={date} week={week} showSameDay={gym.length > 0} runLink={runLink === true} />}
+    </>
+  );
+}
+
+function HomeList({ p, settings, k, date, lighter, showTitle }: { p: Program; settings: Props['settings']; k: WorkoutKey; date: ISODate; lighter: boolean; showTitle: boolean }) {
+  const { items } = homeDay(p, settings, k, date, lighter);
+  return (
+    <>
+      {showTitle && <h2 class="section">{p.workouts[k].name}</h2>}
+      {lighter && <div class="soft-card"><b>Lighter week:</b> half the sets, same exercises. Then carry on as normal.</div>}
+      <div class="card small sub">
+        <b class="muted" style="display:block;margin-bottom:2px">Warm-up</b>
+        About {home.warmup.minutes} minutes: marching, arm and wrist circles, easy squats and wall push-ups.
+      </div>
+      <div class="ex-list">
+        {items.map((it, i) => (
+          <HomeRow key={it.ex.id} ex={it.ex} sets={it.sets} n={i + 1} kit={settings.homeKit} date={date} />
+        ))}
+      </div>
     </>
   );
 }
@@ -106,10 +162,11 @@ function RunCard({ p, settings, date, week, showSameDay, runLink }: { p: Program
   const band = runForWeek(p, week);
   const { index, count } = runIndexInWeek(settings, date);
   const showAlt = band.alternative && count > 0 && index === count - 1;
+  const isHome = trainingOn(settings, date).place === 'home';
   return (
     <>
       <div class="card">
-        <div class="card-title">Week {week} run</div>
+        <div class="card-title">Week {Math.min(week, p.weeks)} run</div>
         <ul class="run-steps">
           {describeRun(band.blocks).map((line) => (
             <li>
@@ -120,7 +177,7 @@ function RunCard({ p, settings, date, week, showSameDay, runLink }: { p: Program
         </ul>
       </div>
       <div class="soft-card">{p.runNotes.easy}</div>
-      {showSameDay && <div class="cue-card">{p.runNotes.sameDay}</div>}
+      {showSameDay && <div class="cue-card">{isHome ? p.runNotes.sameDay.replace('with the gym, lift first and run afterwards', 'with a workout, do the workout first and run afterwards') : p.runNotes.sameDay}</div>}
       {runLink && (
         <a class="btn-outline" style="align-self:flex-start" href="#/run">
           Open the run timer

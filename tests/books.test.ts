@@ -4,7 +4,7 @@ import { DEFAULT_GYM as gym, nextSetWeight, planFromLastSession, progressSlack, 
 import { program as p } from '../src/lib/program';
 import { cleanSettings, defaultSettings } from '../src/lib/settings';
 import { lighterOffer, recoveryCheckDue } from '../src/lib/status';
-import { currentStep, easierFor, exerciseById as ex, halfSets, historyFor, longestGap, newSession, painStreak, planForNext, practiceDue, practiceResult, progressionHint, suggestFor, type SessionExercise, type StartOptions, type SuggestContext, type WorkoutSession } from '../src/lib/workout';
+import { currentStep, easierFor, exerciseById as ex, halfSets, historyFor, longestGap, newSession, painStreak, planForNext, practiceDue, practiceResult, progressionHint, suggestFor, type GymSessionExercise, type SessionExercise, type StartOptions, type SuggestContext, type WorkoutSession } from '../src/lib/workout';
 
 const set = (weightKg: number, reps: number, rir: number): WorkSet => ({ weightKg, reps, rir });
 const opts = (sessions: WorkoutSession[] = []): StartOptions => ({ extraRightArm: true, lighter: false, gym, rest: { compound: null, isolation: null }, sessions });
@@ -25,7 +25,7 @@ function doA(date: string, week: number, before: WorkoutSession[], sets: Record<
 }
 const start = (date: string, week: number, before: WorkoutSession[]) => newSession(p, 'A', date, week, opts(before), Date.parse(date), 'now');
 const context = (s: WorkoutSession, i: number, before: WorkoutSession[]): SuggestContext => {
-  const se = s.exercises[i] as SessionExercise;
+  const se = s.exercises[i] as GymSessionExercise;
   return { p, ex: ex(p, se.exerciseId), se, week: s.week, gym, history: historyFor(before, se.key), lighter: halfSets(s, se) };
 };
 const work = (se: SessionExercise) => se.steps.filter((x) => x.kind === 'work').length;
@@ -179,7 +179,7 @@ describe('the weekly questions', () => {
     expect(lighterOffer(p, { ...settings, weekChecks: [{ week: 1, yes: ['aches' as const] }] }, [w1], '2026-12-14')).toBeNull();
   });
   it('keeps good answers from a backup and drops broken ones', () => {
-    const s = cleanSettings(p, { ...settings, weekChecks: [{ week: 2, yes: ['sleep', 'nonsense'] }, { week: 99, yes: [] }, null], practiceSkippedOn: 'x' });
+    const s = cleanSettings(p, { ...settings, weekChecks: [{ week: 2, yes: ['sleep', 'nonsense'] }, { week: 999, yes: [] }, null], practiceSkippedOn: 'x' });
     expect(s.weekChecks).toEqual([{ week: 2, yes: ['sleep'] }]);
     expect(s.practiceSkippedOn).toBeNull();
   });

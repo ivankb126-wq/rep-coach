@@ -7,6 +7,7 @@ The full build spec is in [docs/SPEC.md](docs/SPEC.md).
 ## Where things are
 
 - `data/program.json`: the 12-week plan (schedule, phases, workouts, runs, food targets, research list). Checked against `data/program.schema.json` by the tests, so a new block can replace it without code changes.
+- `data/home.json`: the exercises for training at home, each with versions from easy to hard. Checked against `data/home.schema.json` by the tests.
 - `src/lib/`: the rules (phases, set counts, session estimate, schedule and day moves, settings storage).
 - `src/pages/`, `src/components/`: the screens.
 - `tests/`: unit tests for the rules and the program file.

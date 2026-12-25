@@ -1,11 +1,11 @@
 import { IconBack } from '../components/icons';
-import { BackupSection, GymSection, LighterWeeksSection, RestSection } from '../components/SettingsSections';
+import { BackupSection, GymSection, HomeSection, LighterWeeksSection, RestSection } from '../components/SettingsSections';
 import type { WorkoutSession } from '../lib/workout';
 import { formatLong, isValidISO, mondayOf, todayISO } from '../lib/dates';
 import { program as p } from '../lib/program';
 import { href } from '../lib/route';
 import type { RunSession } from '../lib/run';
-import { changeTemplate, defaultTemplate, normalizeStart, programEnd, templateStartsOn, templateWarnings } from '../lib/schedule';
+import { atHome, changeTemplate, defaultTemplate, normalizeStart, programEnd, templateStartsOn, templateWarnings } from '../lib/schedule';
 import { updateSettings, type AppSettings, type ColorTheme } from '../lib/settings';
 import type { SessionKey } from '../lib/types';
 
@@ -18,9 +18,9 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 const OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Rest' },
-  { value: 'A', label: 'Gym A' },
-  { value: 'B', label: 'Gym B' },
-  { value: 'C', label: 'Gym C' },
+  { value: 'A', label: 'Workout A' },
+  { value: 'B', label: 'Workout B' },
+  { value: 'C', label: 'Workout C' },
   { value: 'run', label: 'Run' },
 ];
 
@@ -62,23 +62,33 @@ export function SettingsPage({ settings, sessions, runs }: { settings: AppSettin
       <h2 class="section">Program</h2>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="sub small">{p.name}</div>
-        <div class="field">
-          <label for="start">Start date (Monday of week 1)</label>
-          <input
-            id="start"
-            class="input"
-            type="date"
-            value={settings.startDate}
-            onChange={(e) => {
-              const v = (e.target as HTMLInputElement).value;
-              if (isValidISO(v)) updateSettings((s) => ({ ...s, startDate: normalizeStart(v) }));
-            }}
-          />
-        </div>
-        <div class="small muted">
-          Week 1 starts {formatLong(settings.startDate)}. The program ends {formatLong(end)}. Weeks always start on a Monday; pick any day and
-          the app uses the Monday of that week.
-        </div>
+        {settings.segments?.length ? (
+          <div class="small sub">
+            {atHome(settings)
+              ? `You train at home now, and the gym program waits. Switch back to Gym on Today and it carries on.`
+              : `The gym program ends ${formatLong(end)}, counted without your weeks at home.`}
+          </div>
+        ) : (
+          <>
+            <div class="field">
+              <label for="start">Start date (Monday of week 1)</label>
+              <input
+                id="start"
+                class="input"
+                type="date"
+                value={settings.startDate}
+                onChange={(e) => {
+                  const v = (e.target as HTMLInputElement).value;
+                  if (isValidISO(v)) updateSettings((s) => ({ ...s, startDate: normalizeStart(v) }));
+                }}
+              />
+            </div>
+            <div class="small muted">
+              Week 1 starts {formatLong(settings.startDate)}. The program ends {formatLong(end)}. Weeks always start on a Monday; pick any day and
+              the app uses the Monday of that week.
+            </div>
+          </>
+        )}
       </div>
 
       <h2 class="section">Weekly days</h2>
@@ -104,7 +114,7 @@ export function SettingsPage({ settings, sessions, runs }: { settings: AppSettin
                   changeDays(settings.weekTemplate.map((d, j) => (j === i ? next : d)));
                 }}
               >
-                {!known && <option value={value}>{list.map((k) => (k === 'run' ? 'Run' : `Gym ${k}`)).join(' + ')}</option>}
+                {!known && <option value={value}>{list.map((k) => (k === 'run' ? 'Run' : `Workout ${k}`)).join(' + ')}</option>}
                 {OPTIONS.map((o) => (
                   <option value={o.value}>{o.label}</option>
                 ))}
@@ -151,6 +161,7 @@ export function SettingsPage({ settings, sessions, runs }: { settings: AppSettin
         </label>
       </div>
 
+      <HomeSection settings={settings} />
       <GymSection settings={settings} />
       <RestSection settings={settings} />
       <LighterWeeksSection settings={settings} />

@@ -1,8 +1,12 @@
 import { useState } from 'preact/hooks';
 import { exportBackup, importBackup, parseBackup } from '../lib/backup';
+import { formatShort } from '../lib/dates';
 import { DEFAULT_GYM, formatKg } from '../lib/engine';
+import { weekDates } from '../lib/schedule';
 import { parseKgList, updateSettings, type AppSettings } from '../lib/settings';
 import type { WorkoutSession } from '../lib/workout';
+import { BottleTips } from './HomeParts';
+import { KitPicker } from './PlaceSwitch';
 import { toast } from './ui';
 
 function KgListField({ id, label, help, value, onSave }: { id: string; label: string; help: string; value: number[]; onSave: (v: number[]) => void }) {
@@ -95,6 +99,22 @@ export function GymSection({ settings }: { settings: AppSettings }) {
   );
 }
 
+export function HomeSection({ settings }: { settings: AppSettings }) {
+  return (
+    <>
+      <h2 class="section">Your home</h2>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="small muted">For workouts at home. To switch between gym and home, use the buttons on Today. Tap what you have:</div>
+        <KitPicker kit={settings.homeKit} />
+        <div class="small" style="font-weight:600">
+          Weights from bottles
+        </div>
+        <BottleTips />
+      </div>
+    </>
+  );
+}
+
 const REST_OPTIONS = [60, 90, 120, 150, 180];
 
 export function RestSection({ settings }: { settings: AppSettings }) {
@@ -131,7 +151,7 @@ export function LighterWeeksSection({ settings }: { settings: AppSettings }) {
       <div class="card" style="display:flex;flex-direction:column;gap:6px">
         {[...settings.lighterWeeks].sort((a, b) => a - b).map((w) => (
           <div class="day-select-row">
-            <span>Week {w}: half the sets</span>
+            <span>Week from {formatShort(weekDates(settings, w)[0] ?? '')}: half the sets</span>
             <button type="button" class="btn-plain" onClick={() => updateSettings((s) => ({ ...s, lighterWeeks: s.lighterWeeks.filter((x) => x !== w), lighterDeclinedWeeks: [...s.lighterDeclinedWeeks, w] }))}>
               Back to normal
             </button>

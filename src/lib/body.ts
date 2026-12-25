@@ -2,7 +2,7 @@
 // Research basis (program doc): Iraki 2019 and Helms 2023 on a small surplus (about 0.25-0.5% of body
 // weight a week), Morton 2018 and Schoenfeld 2018 on protein, ISSN on creatine, Lamon 2021 on sleep.
 import { addDays, daysBetween, type ISODate } from './dates';
-import { weekDates, weekNumber, type PlanSettings } from './schedule';
+import { lastWeek, weekDates, weekNumber, type PlanSettings } from './schedule';
 import type { Program } from './types';
 
 export interface FoodEntry {
@@ -82,9 +82,9 @@ export interface WeekAverage {
 }
 
 /** Weekly averages of the weigh-ins, for the start week (week 0) and program weeks up to `untilWeek`. */
-export function weeklyAverages(p: Program, s: PlanSettings, days: DayLogs, untilWeek = p.weeks): WeekAverage[] {
+export function weeklyAverages(p: Program, s: PlanSettings, days: DayLogs, untilWeek = lastWeek(p, s)): WeekAverage[] {
   const out: WeekAverage[] = [];
-  for (let w = 0; w <= Math.min(untilWeek, p.weeks); w++) {
+  for (let w = 0; w <= Math.min(untilWeek, lastWeek(p, s)); w++) {
     const dates = weekDates(s, w);
     const vals = dates.map((d) => days[d]?.weightKg).filter((x): x is number => x !== undefined);
     if (vals.length) out.push({ week: w, avgKg: r2(vals.reduce((a, b) => a + b, 0) / vals.length), count: vals.length });
@@ -115,7 +115,7 @@ export function adviceFor(p: Program, ratePerWeek: number): Advice {
  * (more food and creatine add water weight that first week), so the first check is after week 4.
  */
 export function checkForWeek(p: Program, avgs: WeekAverage[], week: number): TwoWeekCheck | null {
-  if (week < 4 || week % 2 !== 0 || week > p.weeks) return null;
+  if (week < 4 || week % 2 !== 0) return null;
   const to = avgs.find((a) => a.week === week);
   const from = avgs.find((a) => a.week === week - 2);
   if (!to || !from) return null;
@@ -126,7 +126,7 @@ export function checkForWeek(p: Program, avgs: WeekAverage[], week: number): Two
 /** Last full program week before `today` (0 if none). */
 export function lastFullWeek(p: Program, s: PlanSettings, today: ISODate): number {
   const w = weekNumber(s, today) - 1;
-  return Math.max(0, Math.min(w, p.weeks));
+  return Math.max(0, Math.min(w, lastWeek(p, s)));
 }
 
 /** The latest check that can be made by `today` (for the status chip). */

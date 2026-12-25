@@ -1,0 +1,402 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Home workouts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "learn",
+    "build",
+    "sessionsToStepUp",
+    "shortExercises",
+    "warmup",
+    "weights",
+    "workouts",
+    "exercises"
+  ],
+  "properties": {
+    "learn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workouts",
+        "sets",
+        "rir",
+        "effort"
+      ],
+      "properties": {
+        "workouts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sets": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rir": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 2
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rir",
+        "effort"
+      ],
+      "properties": {
+        "rir": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 2
+        }
+      }
+    },
+    "sessionsToStepUp": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "shortExercises": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "warmup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minutes",
+        "moves"
+      ],
+      "properties": {
+        "minutes": {
+          "type": "integer"
+        },
+        "moves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      }
+    },
+    "weights": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 2
+      }
+    },
+    "workouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "A",
+        "B",
+        "C"
+      ],
+      "properties": {
+        "A": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "sets"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sets": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fallback": {
+                "type": "string",
+                "minLength": 2
+              }
+            }
+          }
+        },
+        "B": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "sets"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sets": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fallback": {
+                "type": "string",
+                "minLength": 2
+              }
+            }
+          }
+        },
+        "C": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "sets"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sets": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fallback": {
+                "type": "string",
+                "minLength": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "exercises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "muscles",
+          "region",
+          "type",
+          "side",
+          "reps",
+          "restSec",
+          "start",
+          "mistakes",
+          "levels"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^home-[a-z-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "muscles": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "region": {
+            "enum": [
+              "upper",
+              "lower"
+            ]
+          },
+          "type": {
+            "enum": [
+              "compound",
+              "isolation"
+            ]
+          },
+          "side": {
+            "enum": [
+              "both",
+              "oneArm"
+            ]
+          },
+          "noFailure": {
+            "type": "boolean"
+          },
+          "lastSetToFailure": {
+            "type": "boolean"
+          },
+          "wrists": {
+            "type": "boolean"
+          },
+          "extraRight": {
+            "type": "boolean"
+          },
+          "reps": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max": {
+                "type": "integer",
+                "maximum": 30
+              }
+            }
+          },
+          "restSec": {
+            "type": "integer",
+            "minimum": 30
+          },
+          "start": {
+            "type": "string",
+            "minLength": 2
+          },
+          "mistakes": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "levels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "short",
+                "name",
+                "cue",
+                "steps"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z-]+$"
+                },
+                "short": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "needs": {
+                  "enum": [
+                    "band",
+                    "bar"
+                  ]
+                },
+                "perLeg": {
+                  "type": "boolean"
+                },
+                "reps": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "max": {
+                      "type": "integer",
+                      "maximum": 30
+                    }
+                  }
+                },
+                "datasetId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "photoNote": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "cue": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 3,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "load": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "start",
+                    "step",
+                    "max"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "bag",
+                        "hand"
+                      ]
+                    },
+                    "start": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "step": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

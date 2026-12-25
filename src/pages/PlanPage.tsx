@@ -5,13 +5,17 @@ import { Sheet, toast } from '../components/ui';
 import { WeekStrip } from '../components/WeekStrip';
 import { formatLong, formatRange, weekdayName, type ISODate } from '../lib/dates';
 import { dayTitle, sessionTitle } from '../lib/labels';
-import { program as p } from '../lib/program';
+import { home } from '../lib/home';
+import { phaseForWeek, program as p } from '../lib/program';
 import { href } from '../lib/route';
 import {
+  atHome,
+  lastWeek,
   moveSession,
   programEnd,
   resetWeek,
   sessionsOn,
+  trainingOn,
   warningsFor,
   weekDates,
   weekHasMoves,
@@ -36,24 +40,32 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
   }, []);
 
   const inProgram = (d: ISODate) => d >= settings.startDate && d <= end;
+  const now = trainingOn(settings, today);
+  const isHome = atHome(settings);
+  const blocks = planBlocks(settings, isHome ? Math.max(currentWeek, 1) + 2 : lastWeek(p, settings));
 
   return (
     <div class="screen">
       <div>
         <div class="dateline">
-          {formatRange(settings.startDate, end)} ·{' '}
-          {currentWeek < 1 ? 'starts soon' : currentWeek > p.weeks ? 'finished' : `week ${currentWeek} of ${p.weeks}`}
+          {isHome ? (
+            `At home since ${formatLong(now.since ?? settings.startDate)}`
+          ) : (
+            <>
+              {formatRange(settings.startDate, end)} · {currentWeek < 1 ? 'starts soon' : today > end ? 'finished' : `week ${now.week} of ${p.weeks}`}
+            </>
+          )}
         </div>
         <h1 class="title">Plan</h1>
       </div>
       <div class="small sub">
-        {p.summary} Tap a day to see it or move it. <a href={href('settings')}>Start date and weekly days</a>
+        {isHome ? p.summary?.replace('full-body gym days', 'full-body workouts at home').replace(' over 12 weeks', ' in 12 weeks') : p.summary} Tap a day to see it or move it. <a href={href('settings')}>Start date and weekly days</a>
       </div>
 
-      {p.phases.map((ph) => (
+      {blocks.map((b) => (
         <>
-          <PhaseHead ph={ph} />
-          {weeksOf(ph).map((w) => {
+          {b.phase ? <PhaseHead ph={b.phase} /> : <HomeHead />}
+          {b.weeks.map(({ w, gymWeek }) => {
             const dates = weekDates(settings, w);
             const warnings = warningsFor(settings, dates, w > 1);
             const cls = ['week-card'];
@@ -63,7 +75,7 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
               <div class={cls.join(' ')} ref={w === currentWeek ? currentRef : undefined}>
                 <div class="week-head">
                   <span>
-                    <b>Week {w}</b>
+                    <b>{gymWeek === null ? 'At home' : gymWeek === 0 ? 'First days' : `Week ${gymWeek}`}</b>
                     {w === currentWeek && <span class="now-pill">This week</span>}
                     {settings.lighterWeeks.includes(w) && <span class="now-pill">Lighter</span>}
                   </span>
@@ -73,7 +85,7 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
                 {warnings.length > 0 && (
                   <div class="warn-list">
                     {warnings.map((wn) => (
-                      <span>{wn.text}</span>
+                      <span>{gymWeek === null ? homeText(wn.text) : wn.text}</span>
                     ))}
                   </div>
                 )}
@@ -84,7 +96,7 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
                     style="padding:0;min-height:36px"
                     onClick={() => {
                       updateSettings((s) => resetWeek(s, w));
-                      toast(`Week ${w} is back to the usual days.`);
+                      toast('That week is back to the usual days.');
                     }}
                   >
                     Undo moves this week
@@ -96,13 +108,59 @@ export function PlanPage({ settings, sessions, runs }: { settings: AppSettings; 
         </>
       ))}
 
+      {isHome && (
+        <>
+          <h2 class="section">Your gym program waits</h2>
+          <div class="small sub">It carries on at week {now.week} when you switch back to Gym on Today.</div>
+          {p.phases.filter((ph) => ph.toWeek >= now.week).map((ph) => (
+            <PhaseHead ph={ph} />
+          ))}
+        </>
+      )}
+
       {openDate && <DaySheet settings={settings} sessions={sessions} runs={runs} today={today} date={openDate} onClose={() => setOpenDate(null)} />}
     </div>
   );
 }
 
-function weeksOf(ph: Phase): number[] {
-  return Array.from({ length: ph.toWeek - ph.fromWeek + 1 }, (_, i) => ph.fromWeek + i);
+interface Block {
+  /** null: weeks at home. */
+  phase: Phase | null;
+  /** Week on the calendar, and the week of the gym program (null at home). */
+  weeks: { w: number; gymWeek: number | null }[];
+}
+
+/** The calendar in blocks: the phases of the gym program, with the weeks at home between them. */
+function planBlocks(settings: AppSettings, last: number): Block[] {
+  const out: Block[] = [];
+  for (let w = 1; w <= last; w++) {
+    const monday = weekDates(settings, w)[0] ?? '';
+    const t = trainingOn({ ...settings, placeDays: {} }, monday);
+    const phase = t.place === 'home' ? null : phaseForWeek(p, t.week);
+    const cur = out[out.length - 1];
+    // Back at the gym late in the week: a few days before week 1.
+    const early = settings.segments?.some((x) => x.from === monday && x.week === 0) === true;
+    const week = { w, gymWeek: phase ? (early ? 0 : Math.min(t.week, p.weeks)) : null };
+    if (cur && cur.phase === phase) cur.weeks.push(week);
+    else out.push({ phase, weeks: [week] });
+  }
+  return out;
+}
+
+/** The warnings are written for the gym. */
+const homeText = (text: string) => text.replace('gym workouts', 'workouts').replace('gym sessions', 'sessions').replace(/^Gym on/, 'Workouts on').replace(/^Gym and/, 'Workout and').replace('lift first', 'workout first');
+
+function HomeHead() {
+  return (
+    <div>
+      <div class="phase-head">
+        <h2>At home</h2>
+      </div>
+      <div class="phase-sub">
+        First {home.learn.workouts} workouts: {home.learn.sets} sets, about {home.learn.rir} reps in reserve. After that: 2-3 sets, about {home.build.rir}.
+      </div>
+    </div>
+  );
 }
 
 function PhaseHead({ ph }: { ph: Phase }) {
@@ -127,6 +185,7 @@ function PhaseHead({ ph }: { ph: Phase }) {
 function DaySheet({ settings, sessions, runs, today, date, onClose }: { settings: AppSettings; sessions: WorkoutSession[]; runs: RunSession[]; today: ISODate; date: ISODate; onClose: () => void }) {
   const end = programEnd(p, settings);
   const week = weekNumber(settings, date);
+  const training = trainingOn(settings, date);
   const list = sessionsOn(settings, date);
   const [moving, setMoving] = useState<SessionKey | null>(null);
   const inProgram = date >= settings.startDate && date <= end;
@@ -152,7 +211,7 @@ function DaySheet({ settings, sessions, runs, today, date, onClose }: { settings
   }
 
   return (
-    <Sheet title={`${formatLong(date)} · Week ${week}`} onClose={onClose}>
+    <Sheet title={`${formatLong(date)} · ${training.place === 'home' ? 'At home' : `Week ${Math.min(training.week, p.weeks)}`}`} onClose={onClose}>
       <h1 class="title" style="font-size:26px">
         {dayTitle(p, list)}
       </h1>
@@ -205,14 +264,14 @@ function DaySheet({ settings, sessions, runs, today, date, onClose }: { settings
                 Cancel
               </button>
               <div class="small muted">
-                Only this week changes. Keep at least one day between gym sessions. To change every week, use Settings.
+                Only this week changes. Keep at least one day between workouts. To change every week, use Settings.
               </div>
             </div>
           )}
         </div>
       )}
 
-      <DayContent p={p} settings={settings} date={date} week={week} />
+      <DayContent p={p} settings={settings} date={date} />
     </Sheet>
   );
 }

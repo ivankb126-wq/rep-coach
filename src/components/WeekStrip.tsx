@@ -1,6 +1,6 @@
 import { weekdayIndex, weekdayShort, type ISODate } from '../lib/dates';
 import { stripLabel } from '../lib/labels';
-import { sessionsOn, type PlanSettings } from '../lib/schedule';
+import { sessionsOn, trainingOn, type PlanSettings } from '../lib/schedule';
 
 interface Props {
   dates: ISODate[];
@@ -24,7 +24,7 @@ export function WeekStrip({ dates, settings, today, selected, inProgram, onSelec
         if (!inProgram(d)) cls.push('outside');
         const status = inProgram(d) ? statusOf?.(d) : undefined;
         if (status) cls.push(status);
-        const label = inProgram(d) ? (status === 'done' ? 'Done' : stripLabel(sessionsOn(settings, d))) : '';
+        const label = inProgram(d) ? (status === 'done' ? 'Done' : stripLabel(sessionsOn(settings, d), trainingOn(settings, d).place)) : '';
         return (
           <button
             type="button"

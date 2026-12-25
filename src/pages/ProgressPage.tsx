@@ -17,11 +17,12 @@ import { formatLong, formatShort, isValidISO, type ISODate } from '../lib/dates'
 import { formatKg } from '../lib/engine';
 import { deleteMeasurement, photoToDataUrl, saveMeasurement } from '../lib/log';
 import { program as p } from '../lib/program';
-import { armRows, mainLifts, sessionCounts } from '../lib/progress';
+import { homeDone } from '../lib/home';
+import { armRows, homeArmRows, homeRows, mainLifts, sessionCounts } from '../lib/progress';
 import { goBack, href } from '../lib/route';
 import type { PlannedMeal } from '../lib/pantry';
 import type { RunSession } from '../lib/run';
-import { programEnd, weekDates, weekNumber } from '../lib/schedule';
+import { atHome, lastWeek, programEnd, trainingOn, weekDates, weekNumber } from '../lib/schedule';
 import { newId } from '../lib/sessions';
 import type { AppSettings } from '../lib/settings';
 import type { WorkoutSession } from '../lib/workout';
@@ -38,18 +39,20 @@ interface Props {
   measurements: Measurement[];
 }
 
-function clampWeek(w: number): number {
-  return Math.min(Math.max(w, 1), p.weeks);
+function clampWeek(settings: AppSettings, w: number): number {
+  return Math.min(Math.max(w, 1), lastWeek(p, settings));
 }
 
 export function ProgressPage({ settings, sessions, runs, days, measurements }: Props) {
   const today = useToday();
   const weekNow = weekNumber(settings, today);
-  const week = clampWeek(weekNow);
+  const week = clampWeek(settings, weekNow);
+  const isHome = atHome(settings);
+  const homeLifts = homeRows(sessions);
   const started = today >= settings.startDate;
   const pending = pendingCheck(p, settings, days, today, settings.kcalChecks);
   const lifts = mainLifts(p, settings.gym, sessions);
-  const arms = armRows(p, settings.gym, sessions);
+  const arms = [...(isHome ? homeArmRows(sessions) : []), ...armRows(p, settings.gym, sessions), ...(isHome ? [] : homeArmRows(sessions))];
   const counts = sessionCounts(p, settings, sessions, runs, today);
   const thisWeek = weekDates(settings, week).filter((d) => d <= today);
   const rec = recovery(days, thisWeek);
@@ -65,14 +68,33 @@ export function ProgressPage({ settings, sessions, runs, days, measurements }: P
   return (
     <div class="screen">
       <div>
-        <div class="dateline">{started ? `Week ${week} of ${p.weeks}` : `Starts ${formatLong(settings.startDate)}`}</div>
+        <div class="dateline">{started ? (isHome ? 'At home' : `Week ${Math.min(trainingOn(settings, today).week, p.weeks)} of ${p.weeks}`) : `Starts ${formatLong(settings.startDate)}`}</div>
         <h1 class="title">Progress</h1>
       </div>
 
       <WeightCard settings={settings} days={days} today={today} />
       {pending && <CheckCard check={pending} settings={settings} />}
 
-      <div class="card">
+      {(isHome || homeLifts.length > 0) && (
+        <div class="card">
+          <div class="card-head">At home · {homeDone(sessions).length} {homeDone(sessions).length === 1 ? 'workout' : 'workouts'}</div>
+          {homeLifts.length === 0 ? (
+            <div class="small muted">Your exercises show here after your first workout at home.</div>
+          ) : (
+            homeLifts.map((l) => (
+              <div class="lift-row" style="flex-direction:column;align-items:stretch;gap:2px">
+                <span>{l.name}</span>
+                <span class="small">
+                  {l.sessions > 1 && <span class="muted">{l.from} → </span>}
+                  <b>{l.to}</b>
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {(!isHome || lifts.length > 0) && <div class="card">
         <div class="card-head">Main lifts since week 1</div>
         {lifts.length === 0 ? (
           <div class="small muted">Your lifts show here after your first workout.</div>
@@ -87,11 +109,11 @@ export function ProgressPage({ settings, sessions, runs, days, measurements }: P
             </div>
           ))
         )}
-      </div>
+      </div>}
 
       <div class="tile-grid">
         <div class="tile">
-          <div class="tile-label">Gym sessions done</div>
+          <div class="tile-label">{homeDone(sessions).length > 0 || isHome ? 'Workouts done' : 'Gym sessions done'}</div>
           <div class="tile-value">
             {counts.gymDone} of {counts.gymPlanned}
           </div>
@@ -165,7 +187,7 @@ export function ProgressPage({ settings, sessions, runs, days, measurements }: P
 
 function WeightCard({ settings, days, today }: { settings: AppSettings; days: DayLogs; today: ISODate }) {
   const weekNow = weekNumber(settings, today);
-  const avgs = weeklyAverages(p, settings, days, clampWeek(weekNow)).filter((a) => a.week <= weekNow);
+  const avgs = weeklyAverages(p, settings, days, clampWeek(settings, weekNow)).filter((a) => a.week <= weekNow);
   const now = sevenDayAverage(days, today);
   const check = latestCheck(p, settings, days, today);
   const cur = avgs[avgs.length - 1];

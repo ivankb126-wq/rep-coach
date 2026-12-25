@@ -3,7 +3,8 @@ import { isValidISO, nextMonday, todayISO } from './dates';
 import { kvGet, kvSet } from './db';
 import { DEFAULT_GYM, type GymSettings } from './engine';
 import { program } from './program';
-import { defaultTemplate, normalizeStart, type PlanSettings } from './schedule';
+import type { HomeKit } from './home';
+import { defaultTemplate, MAX_WEEKS, normalizeStart, type Place, type PlanSettings, type Segment } from './schedule';
 import type { Program, SessionKey } from './types';
 
 export type ColorTheme = 'deep' | 'bloom';
@@ -44,6 +45,10 @@ export interface AppSettings extends PlanSettings {
   weekChecks: { week: number; yes: RecoverySign[] }[];
   /** Day the practice set was last turned down (it then waits a week). */
   practiceSkippedOn: string | null;
+  /** What he has at home besides a backpack and bottles. */
+  homeKit: HomeKit;
+  /** Last choice at home: the short workout. */
+  homeShort: boolean;
 }
 
 /** Signs that he is not recovering. Two or more in one week: offer a lighter week. */
@@ -78,7 +83,22 @@ export function defaultSettings(p: Program, today: string = todayISO()): AppSett
     missedSkipped: [],
     weekChecks: [],
     practiceSkippedOn: null,
+    segments: [],
+    placeDays: {},
+    homeKit: { band: false, bar: false },
+    homeShort: false,
   };
+}
+
+const isPlace = (v: unknown): v is Place => v === 'gym' || v === 'home';
+
+/** Changes between gym and home, oldest first, each from a Monday. */
+function cleanSegments(raw: unknown): Segment[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && isPlace(x.place) && typeof x.from === 'string' && isValidISO(x.from) && typeof x.since === 'string' && isValidISO(x.since) && Number.isInteger(x.week) && x.week >= 0 && x.week <= 12)
+    .map((x): Segment => ({ from: normalizeStart(x.from), since: x.since, place: x.place, week: x.week }))
+    .sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
 const SESSION_KEYS: readonly SessionKey[] = ['A', 'B', 'C', 'run'];
@@ -109,7 +129,7 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
   if (r.overrides && typeof r.overrides === 'object') {
     for (const [d, v] of Object.entries(r.overrides)) if (isValidISO(d) && isSessions(v)) overrides[d] = v;
   }
-  const weeks = (v: unknown) => (isNumList(v) ? v.filter((w) => Number.isInteger(w) && w >= 1 && w <= p.weeks) : []);
+  const weeks = (v: unknown) => (isNumList(v) ? v.filter((w) => Number.isInteger(w) && w >= 1 && w <= MAX_WEEKS) : []);
   return {
     startDate: typeof r.startDate === 'string' && isValidISO(r.startDate) ? normalizeStart(r.startDate) : base.startDate,
     weekTemplate,
@@ -138,10 +158,14 @@ export function cleanSettings(p: Program, raw: unknown): AppSettings {
     missedSkipped: Array.isArray(r.missedSkipped) ? r.missedSkipped.filter((x): x is string => typeof x === 'string').slice(-60) : [],
     weekChecks: Array.isArray(r.weekChecks)
       ? r.weekChecks
-          .filter((c) => c && Number.isInteger(c.week) && c.week >= 1 && c.week <= p.weeks && Array.isArray(c.yes))
+          .filter((c) => c && Number.isInteger(c.week) && c.week >= 1 && c.week <= MAX_WEEKS && Array.isArray(c.yes))
           .map((c) => ({ week: c.week, yes: RECOVERY_SIGNS.filter((x) => c.yes.includes(x)) }))
       : [],
     practiceSkippedOn: typeof r.practiceSkippedOn === 'string' && isValidISO(r.practiceSkippedOn) ? r.practiceSkippedOn : null,
+    segments: cleanSegments(r.segments),
+    placeDays: r.placeDays && typeof r.placeDays === 'object' ? Object.fromEntries(Object.entries(r.placeDays).filter(([d, v]) => isValidISO(d) && isPlace(v))) : {},
+    homeKit: { band: r.homeKit?.band === true, bar: r.homeKit?.bar === true },
+    homeShort: r.homeShort === true,
   };
 }
 

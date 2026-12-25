@@ -306,7 +306,8 @@ export function warmupWeight(kind: LoadKind, gym: GymSettings, workingKg: number
 // ---------- Workout steps ----------
 
 export type Step =
-  | { kind: 'bike'; minutes: number }
+  /** The bike, or at home the warm-up moves. */
+  | { kind: 'bike'; minutes: number; home?: true }
   | { kind: 'warmup'; index: number; percent: number; reps: number }
   | { kind: 'work'; set: number; of: number; side?: 'right' | 'left' }
   | { kind: 'extraRight' };
@@ -357,7 +358,7 @@ export function restAfter(p: Program, step: Step, restSec: number, lastOfWorkout
   }
 }
 
-export function restSecFor(ex: Exercise, overrides: { compound: number | null; isolation: number | null }): number {
+export function restSecFor(ex: Pick<Exercise, 'type' | 'restSec'>, overrides: { compound: number | null; isolation: number | null }): number {
   const o = ex.type === 'compound' ? overrides.compound : overrides.isolation;
   return o ?? ex.restSec;
 }

@@ -1,0 +1,977 @@
+{
+  "learn": {
+    "workouts": 6,
+    "sets": 2,
+    "rir": 3,
+    "effort": "Stop every set with about 3 good reps left. You are learning the moves."
+  },
+  "build": {
+    "rir": 1,
+    "effort": "Stop each set with about 1 good rep left. The last set of small exercises and push-ups can go to your limit."
+  },
+  "sessionsToStepUp": 2,
+  "shortExercises": 3,
+  "warmup": {
+    "minutes": 4,
+    "moves": [
+      "March on the spot, 2 minutes",
+      "Arm circles, 10 each way",
+      "Slow wrist circles, 10 each way",
+      "Easy squats, 10",
+      "Easy push-ups on the wall, 8"
+    ]
+  },
+  "weights": [
+    "1 litre of dry sand weighs about 1.5 kg, and 1 litre of water weighs 1 kg.",
+    "A 1.5 litre bottle full of sand is a bit over 2 kg.",
+    "A 5 litre canister with a handle holds about 7-8 kg of sand. Good for curls and rows.",
+    "Weigh them once on your bathroom scale and write the kilos on them.",
+    "Close the caps tight and put tape over them. Do not throw or swing them."
+  ],
+  "workouts": {
+    "A": [
+      {
+        "id": "home-split-squat",
+        "sets": 3
+      },
+      {
+        "id": "home-push-up",
+        "sets": 3
+      },
+      {
+        "id": "home-pull-down",
+        "sets": 3,
+        "fallback": "home-row"
+      },
+      {
+        "id": "home-leg-curl",
+        "sets": 2
+      },
+      {
+        "id": "home-side-raise",
+        "sets": 2
+      },
+      {
+        "id": "home-curl",
+        "sets": 2
+      }
+    ],
+    "B": [
+      {
+        "id": "home-hinge",
+        "sets": 3
+      },
+      {
+        "id": "home-push-up",
+        "sets": 3
+      },
+      {
+        "id": "home-row",
+        "sets": 3
+      },
+      {
+        "id": "home-split-squat",
+        "sets": 2
+      },
+      {
+        "id": "home-triceps",
+        "sets": 2
+      },
+      {
+        "id": "home-calf-raise",
+        "sets": 2
+      }
+    ],
+    "C": [
+      {
+        "id": "home-chair-squat",
+        "sets": 3
+      },
+      {
+        "id": "home-press",
+        "sets": 3
+      },
+      {
+        "id": "home-row",
+        "sets": 3
+      },
+      {
+        "id": "home-push-up",
+        "sets": 2
+      },
+      {
+        "id": "home-leg-curl",
+        "sets": 2
+      },
+      {
+        "id": "home-curl",
+        "sets": 2
+      },
+      {
+        "id": "home-triceps",
+        "sets": 2
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "home-split-squat",
+      "name": "Split squat",
+      "muscles": [
+        "Front thighs",
+        "Glutes"
+      ],
+      "region": "lower",
+      "type": "compound",
+      "side": "both",
+      "noFailure": true,
+      "reps": {
+        "min": 8,
+        "max": 15
+      },
+      "restSec": 90,
+      "start": "split",
+      "mistakes": [
+        "Pushing off the back foot",
+        "Front heel lifting",
+        "Short, bouncy reps",
+        "Feet on one line, so you wobble"
+      ],
+      "levels": [
+        {
+          "id": "squat",
+          "short": "squat",
+          "name": "Bodyweight squat",
+          "datasetId": "Bodyweight_Squat",
+          "cue": "Go slowly, and as low as you can with your heels down.",
+          "steps": [
+            "Stand with your feet about shoulder width apart.",
+            "Sit down and back for 2-3 seconds, until your thighs are level with the floor or lower.",
+            "Keep your heels on the floor and your chest up.",
+            "Stand up and squeeze your glutes."
+          ]
+        },
+        {
+          "id": "split",
+          "short": "split squat",
+          "name": "Split squat",
+          "perLeg": true,
+          "datasetId": "Split_Squats",
+          "cue": "Most of your weight stays on the front foot. Touch a wall if you wobble.",
+          "steps": [
+            "Take one long step forward and stay in that position, feet hip width apart.",
+            "Lower straight down for 2-3 seconds, until the back knee almost touches the floor.",
+            "Push up through the whole front foot.",
+            "Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "raised",
+          "short": "back foot raised",
+          "name": "Split squat, back foot on the sofa",
+          "perLeg": true,
+          "datasetId": "Suspended_Split_Squat",
+          "photoNote": "The photo uses a strap. At home the back foot rests on the sofa.",
+          "cue": "The front leg does the work. The back foot only rests on the sofa.",
+          "steps": [
+            "Stand about one long step in front of the sofa and rest the top of one foot on it.",
+            "Lower straight down for 2-3 seconds, as low as feels good.",
+            "Push up through the front foot.",
+            "Do all reps on one leg, then change legs. Keep a wall or chair within reach."
+          ]
+        },
+        {
+          "id": "raised-bag",
+          "short": "with backpack",
+          "name": "Split squat, back foot on the sofa, with backpack",
+          "perLeg": true,
+          "load": {
+            "kind": "bag",
+            "start": 3,
+            "step": 3,
+            "max": 24
+          },
+          "datasetId": "Suspended_Split_Squat",
+          "photoNote": "The photo uses a strap and no weight. You use the sofa and a backpack.",
+          "cue": "Pull the backpack straps tight, so it does not swing.",
+          "steps": [
+            "Put your bottles in the backpack, close it and pull the straps tight.",
+            "Rest the top of one foot on the sofa behind you.",
+            "Lower straight down for 2-3 seconds, then push up through the front foot.",
+            "Do all reps on one leg, then change legs."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-chair-squat",
+      "name": "One-leg sit to chair",
+      "muscles": [
+        "Front thighs",
+        "Glutes"
+      ],
+      "region": "lower",
+      "type": "compound",
+      "side": "both",
+      "noFailure": true,
+      "reps": {
+        "min": 6,
+        "max": 12
+      },
+      "restSec": 90,
+      "start": "two-up",
+      "mistakes": [
+        "Dropping onto the chair",
+        "Knee falling inwards",
+        "Chair not against a wall",
+        "Swinging the arms to get up"
+      ],
+      "levels": [
+        {
+          "id": "two-legs",
+          "short": "two legs",
+          "name": "Sit to chair, two legs",
+          "cue": "Touch the chair lightly and stand up again. No resting.",
+          "steps": [
+            "Put the chair against a wall, so it cannot slide.",
+            "Stand in front of it with your feet shoulder width apart.",
+            "Sit down for 3 seconds until you just touch the seat.",
+            "Stand up again without resting."
+          ]
+        },
+        {
+          "id": "two-up",
+          "short": "one down, two up",
+          "name": "Sit down on one leg, stand up with two",
+          "perLeg": true,
+          "cue": "Take 3 seconds to sit down on one leg. Both legs may push you up.",
+          "steps": [
+            "Put the chair against a wall, so it cannot slide.",
+            "Stand in front of it on one leg, with the other foot just off the floor.",
+            "Sit down slowly for 3 seconds on that one leg.",
+            "Put both feet down and stand up.",
+            "Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "one-leg",
+          "short": "one leg",
+          "name": "One-leg sit to chair",
+          "perLeg": true,
+          "cue": "One leg does all of it. A cushion on the seat makes it easier.",
+          "steps": [
+            "Put the chair against a wall. Add a firm cushion if you can't get up yet.",
+            "Stand on one leg, with the other leg out in front.",
+            "Sit down for 3 seconds until you just touch the seat.",
+            "Stand up with the same leg.",
+            "Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "one-leg-bag",
+          "short": "with backpack",
+          "name": "One-leg sit to chair, with backpack",
+          "perLeg": true,
+          "load": {
+            "kind": "bag",
+            "start": 3,
+            "step": 3,
+            "max": 24
+          },
+          "cue": "Wear the backpack on your front, straps tight. It helps your balance.",
+          "steps": [
+            "Put the chair against a wall and wear the backpack on your front.",
+            "Stand on one leg, with the other leg out in front.",
+            "Sit down for 3 seconds until you just touch the seat.",
+            "Stand up with the same leg.",
+            "Do all reps on one leg, then change legs."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-push-up",
+      "name": "Push-up",
+      "muscles": [
+        "Chest",
+        "Triceps",
+        "Front shoulders"
+      ],
+      "region": "upper",
+      "type": "compound",
+      "side": "both",
+      "lastSetToFailure": true,
+      "wrists": true,
+      "reps": {
+        "min": 8,
+        "max": 20
+      },
+      "restSec": 120,
+      "start": "counter",
+      "mistakes": [
+        "Hips sagging",
+        "Elbows straight out to the sides",
+        "Half reps",
+        "Body twisting to the left, away from the right arm"
+      ],
+      "levels": [
+        {
+          "id": "wall",
+          "short": "wall",
+          "name": "Push-up on the wall",
+          "cue": "Body straight like a board. If your body twists, that was the last rep.",
+          "steps": [
+            "Stand one big step from a wall and put your hands on it at chest height, a bit wider than your shoulders.",
+            "Lower your chest to the wall for 2-3 seconds.",
+            "Push away until your arms are straight.",
+            "Keep your body straight from head to heels."
+          ]
+        },
+        {
+          "id": "counter",
+          "short": "counter",
+          "name": "Push-up on the kitchen counter",
+          "datasetId": "Incline_Push-Up",
+          "photoNote": "The photo uses a low box. A kitchen counter is higher and easier.",
+          "cue": "Body straight like a board. If your body twists, that was the last rep.",
+          "steps": [
+            "Put your hands on the edge of a counter that can't move, a bit wider than your shoulders.",
+            "Walk your feet back until your body is one straight line.",
+            "Lower your chest to the edge for 2-3 seconds, elbows about halfway out.",
+            "Push up until your arms are straight."
+          ]
+        },
+        {
+          "id": "sofa",
+          "short": "sofa edge",
+          "name": "Push-up on the sofa edge",
+          "datasetId": "Incline_Push-Up",
+          "photoNote": "The photo uses a box. A sofa edge or a sturdy low table by the wall is the same.",
+          "cue": "Same as on the counter, only lower. The surface must not slide.",
+          "steps": [
+            "Push the sofa against a wall, so it can't slide.",
+            "Put your hands on the firm front edge, a bit wider than your shoulders.",
+            "Lower your chest to the edge for 2-3 seconds.",
+            "Push up until your arms are straight."
+          ]
+        },
+        {
+          "id": "floor",
+          "short": "floor",
+          "name": "Push-up on the floor",
+          "datasetId": "Pushups",
+          "cue": "Chest almost to the floor, body in one line. If your wrists hurt, make fists on a towel.",
+          "steps": [
+            "Hands on the floor, a bit wider than your shoulders. Body in one straight line.",
+            "Lower for 2-3 seconds until your chest almost touches the floor.",
+            "Push up until your arms are straight.",
+            "If your wrists hurt, make fists and rest them on a folded towel."
+          ]
+        },
+        {
+          "id": "feet-up",
+          "short": "feet raised",
+          "name": "Push-up with feet raised",
+          "datasetId": "Push-Ups_With_Feet_Elevated",
+          "cue": "Tighten your stomach, so your back does not sag.",
+          "steps": [
+            "Put your feet on the sofa or a sturdy low chair by the wall, and your hands on the floor.",
+            "Make one straight line from head to heels.",
+            "Lower for 2-3 seconds until your chest almost touches the floor.",
+            "Push up until your arms are straight."
+          ]
+        },
+        {
+          "id": "feet-up-bag",
+          "short": "feet raised, backpack",
+          "name": "Push-up with feet raised and backpack",
+          "load": {
+            "kind": "bag",
+            "start": 3,
+            "step": 3,
+            "max": 18
+          },
+          "datasetId": "Push-Ups_With_Feet_Elevated",
+          "photoNote": "The photo is without a backpack.",
+          "cue": "Backpack high on your back, straps tight.",
+          "steps": [
+            "Put the backpack on high, with the straps tight, so it does not slide to your head.",
+            "Feet on the sofa, hands on the floor, body in one line.",
+            "Lower for 2-3 seconds until your chest almost touches the floor.",
+            "Push up until your arms are straight."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-press",
+      "name": "Shoulder press",
+      "muscles": [
+        "Shoulders",
+        "Triceps"
+      ],
+      "region": "upper",
+      "type": "compound",
+      "side": "both",
+      "noFailure": true,
+      "wrists": true,
+      "reps": {
+        "min": 8,
+        "max": 20
+      },
+      "restSec": 120,
+      "start": "bottles",
+      "mistakes": [
+        "Leaning back",
+        "Half reps",
+        "Loose bottle caps",
+        "One side higher than the other"
+      ],
+      "levels": [
+        {
+          "id": "bottles",
+          "short": "bottles",
+          "name": "Shoulder press with two bottles",
+          "load": {
+            "kind": "hand",
+            "start": 2,
+            "step": 0.5,
+            "max": 8
+          },
+          "datasetId": "Standing_Dumbbell_Press",
+          "photoNote": "Use one bottle in each hand instead of dumbbells.",
+          "cue": "Stomach and glutes tight, so your back does not arch.",
+          "steps": [
+            "Hold one bottle or canister in each hand at shoulder height. Check that the caps are tight.",
+            "Tighten your stomach and glutes.",
+            "Press up until your arms are straight.",
+            "Lower for 2-3 seconds, back to your shoulders."
+          ]
+        },
+        {
+          "id": "pike-sofa",
+          "short": "pike on the sofa",
+          "name": "Pike push-up, hands on the sofa edge",
+          "reps": {
+            "min": 6,
+            "max": 15
+          },
+          "cue": "Hips high, and lower the top of your head towards your hands.",
+          "steps": [
+            "Push the sofa against a wall and put your hands on the firm edge.",
+            "Walk your feet in until your hips are high and your body looks like an upside down V.",
+            "Lower your head towards the edge for 2-3 seconds. Your head never carries weight.",
+            "Push back up until your arms are straight."
+          ]
+        },
+        {
+          "id": "pike-floor",
+          "short": "pike on the floor",
+          "name": "Pike push-up on the floor",
+          "reps": {
+            "min": 6,
+            "max": 15
+          },
+          "cue": "Hips high. Your head comes close to the floor but never carries weight.",
+          "steps": [
+            "Hands on the floor, hips high, body like an upside down V.",
+            "Lower the top of your head towards the floor for 2-3 seconds, just in front of your hands.",
+            "Stop just before it touches.",
+            "Push back up until your arms are straight."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-pull-down",
+      "name": "Pulldown or chin-up",
+      "muscles": [
+        "Upper back",
+        "Biceps"
+      ],
+      "region": "upper",
+      "type": "compound",
+      "side": "both",
+      "noFailure": true,
+      "reps": {
+        "min": 10,
+        "max": 20
+      },
+      "restSec": 120,
+      "start": "band",
+      "mistakes": [
+        "Shoulders up at the ears",
+        "Swinging",
+        "Letting go fast at the top",
+        "Pulling with one arm more than the other"
+      ],
+      "levels": [
+        {
+          "id": "band",
+          "short": "band",
+          "name": "Kneeling pulldown with a band",
+          "needs": "band",
+          "datasetId": "Kneeling_High_Pulley_Row",
+          "photoNote": "Use a band fixed at the top of a door instead of a cable.",
+          "cue": "Pull your elbows down to your ribs. Lock the door first.",
+          "steps": [
+            "Fix the door anchor at the top of a door. Use the side where the door can't open towards you, and lock it.",
+            "Check the band for cracks.",
+            "Kneel in front of it with your arms straight up and the band already tight.",
+            "Pull your elbows down to your ribs, then let it back up for 2-3 seconds.",
+            "Too easy: kneel further away or take a thicker band."
+          ]
+        },
+        {
+          "id": "chair-chin",
+          "short": "chin-up, feet on a chair",
+          "name": "Chin-up with your feet on a chair",
+          "needs": "bar",
+          "reps": {
+            "min": 6,
+            "max": 15
+          },
+          "datasetId": "Band_Assisted_Pull-Up",
+          "photoNote": "The photo uses a band for help. You use your feet on a chair.",
+          "cue": "Your legs help only as much as you need.",
+          "steps": [
+            "Put a sturdy chair under the bar, a little in front of you.",
+            "Hold the bar with your palms towards you, feet on the chair.",
+            "Pull your chest towards the bar and help with your legs.",
+            "Lower for 3 seconds until your arms are straight."
+          ]
+        },
+        {
+          "id": "slow-chin",
+          "short": "slow lowering",
+          "name": "Chin-up, only the way down",
+          "needs": "bar",
+          "reps": {
+            "min": 3,
+            "max": 6
+          },
+          "datasetId": "Chin-Up",
+          "photoNote": "You do only the way down: photo 2, then photo 1.",
+          "cue": "Step up with the chair, then take 4-5 seconds to come down.",
+          "steps": [
+            "Step on a chair until your chin is over the bar, palms towards you.",
+            "Lift your feet off the chair.",
+            "Lower yourself for 4-5 seconds until your arms are straight.",
+            "Step up again. Never drop off the bar."
+          ]
+        },
+        {
+          "id": "chin",
+          "short": "chin-up",
+          "name": "Chin-up",
+          "needs": "bar",
+          "reps": {
+            "min": 4,
+            "max": 10
+          },
+          "datasetId": "Chin-Up",
+          "cue": "Start each rep with straight arms, without swinging.",
+          "steps": [
+            "Hold the bar with your palms towards you, hands shoulder width apart.",
+            "Pull until your chin is over the bar.",
+            "Lower for 2-3 seconds until your arms are straight.",
+            "Step down onto the chair at the end. Do not jump off."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-row",
+      "name": "One-arm backpack row",
+      "muscles": [
+        "Upper back",
+        "Biceps"
+      ],
+      "region": "upper",
+      "type": "compound",
+      "side": "oneArm",
+      "reps": {
+        "min": 10,
+        "max": 20
+      },
+      "restSec": 90,
+      "start": "bag",
+      "mistakes": [
+        "Turning the body to lift",
+        "Shoulder up at the ear",
+        "Pulling to the chest instead of the hip",
+        "Rushing the way down"
+      ],
+      "levels": [
+        {
+          "id": "bag",
+          "short": "backpack",
+          "name": "One-arm backpack row",
+          "load": {
+            "kind": "bag",
+            "start": 5,
+            "step": 1.5,
+            "max": 24.5
+          },
+          "datasetId": "One-Arm_Dumbbell_Row",
+          "photoNote": "Use a backpack or a canister with a handle, and a chair or sofa to lean on.",
+          "cue": "Right arm first. Pull your elbow to your hip and hold for 1 second.",
+          "steps": [
+            "Close the backpack and hold it by the top handle.",
+            "Lean on the sofa or a chair by the wall with your other hand. Back flat, almost level with the floor.",
+            "Let the arm hang straight, then pull your elbow up to your hip.",
+            "Hold for 1 second, then lower for 2-3 seconds.",
+            "Right arm first, then the left arm with the same number of reps."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-hinge",
+      "name": "Hip lift",
+      "muscles": [
+        "Back thighs",
+        "Glutes"
+      ],
+      "region": "lower",
+      "type": "compound",
+      "side": "both",
+      "noFailure": true,
+      "reps": {
+        "min": 8,
+        "max": 15
+      },
+      "restSec": 90,
+      "start": "bridge",
+      "mistakes": [
+        "Arching the lower back",
+        "Pushing through the toes",
+        "Rounding the back when you bend over",
+        "Turning the hips open"
+      ],
+      "levels": [
+        {
+          "id": "bridge",
+          "short": "two legs",
+          "name": "Hip lift on two legs",
+          "datasetId": "Butt_Lift_Bridge",
+          "cue": "Push through your heels and squeeze your glutes for 1 second at the top.",
+          "steps": [
+            "Lie on your back with your knees bent and feet flat.",
+            "Push through your heels and lift your hips until your body is straight from knees to shoulders.",
+            "Squeeze your glutes for 1 second.",
+            "Lower for 2-3 seconds."
+          ]
+        },
+        {
+          "id": "one-leg-bridge",
+          "short": "one leg",
+          "name": "Hip lift on one leg",
+          "perLeg": true,
+          "datasetId": "Single_Leg_Glute_Bridge",
+          "cue": "Keep both sides of your hips level.",
+          "steps": [
+            "Lie on your back, one foot flat and the other leg in the air.",
+            "Push through the heel and lift your hips.",
+            "Hold for 1 second with your hips level.",
+            "Lower for 2-3 seconds. Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "one-leg-hinge",
+          "short": "one-leg bend",
+          "name": "One-leg bend with a backpack",
+          "perLeg": true,
+          "load": {
+            "kind": "bag",
+            "start": 3,
+            "step": 1.5,
+            "max": 24
+          },
+          "datasetId": "Kettlebell_One-Legged_Deadlift",
+          "photoNote": "Use a backpack or a canister with a handle. Keep your free hand on a wall.",
+          "cue": "Push your hips back with a flat back. You should feel the back of your thigh stretch.",
+          "steps": [
+            "Stand on one leg with one hand on a wall. Hold the bag in the other hand.",
+            "Push your hips back and let the free leg go behind you. Back flat, knee a little bent.",
+            "Go down for 2-3 seconds until you feel a strong stretch in the back of the thigh.",
+            "Come up by pushing the hips forward. Do all reps on one leg, then change legs."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-leg-curl",
+      "name": "Sliding leg curl",
+      "muscles": [
+        "Back thighs"
+      ],
+      "region": "lower",
+      "type": "isolation",
+      "side": "both",
+      "reps": {
+        "min": 6,
+        "max": 15
+      },
+      "restSec": 90,
+      "start": "lower",
+      "mistakes": [
+        "Hips dropping to the floor",
+        "Sliding out too fast",
+        "Short reps",
+        "Socks that slip on their own"
+      ],
+      "levels": [
+        {
+          "id": "lower",
+          "short": "only the way out",
+          "name": "Sliding leg curl, only the way out",
+          "cue": "Hips stay up while your feet slide away, for 3-4 seconds.",
+          "steps": [
+            "Lie on your back on a smooth floor, heels on a small towel. On carpet, use a plastic lid or a magazine.",
+            "Bend your knees and lift your hips.",
+            "Slide your heels away for 3-4 seconds until your legs are almost straight, hips up.",
+            "Put your hips down, pull your heels back in and start again."
+          ]
+        },
+        {
+          "id": "both",
+          "short": "out and in",
+          "name": "Sliding leg curl, out and in",
+          "cue": "Hips stay up the whole time, also when you pull your heels back in.",
+          "steps": [
+            "Lie on your back, heels on a towel or lid, hips up.",
+            "Slide your heels away for 2-3 seconds until your legs are almost straight.",
+            "Pull your heels back in without dropping your hips.",
+            "If your back starts to hurt, stop the set."
+          ]
+        },
+        {
+          "id": "one-leg",
+          "short": "one leg out, two in",
+          "name": "Sliding leg curl, out on one leg",
+          "perLeg": true,
+          "cue": "One leg slides out, both legs pull back in.",
+          "steps": [
+            "Start with your hips up and both heels on the towel.",
+            "Lift one foot and slide the other heel away for 3-4 seconds.",
+            "Put the second foot down and pull back in with both legs.",
+            "Do all reps on one leg, then change legs."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-side-raise",
+      "name": "Side raise",
+      "muscles": [
+        "Side shoulders"
+      ],
+      "region": "upper",
+      "type": "isolation",
+      "side": "oneArm",
+      "lastSetToFailure": true,
+      "reps": {
+        "min": 12,
+        "max": 25
+      },
+      "restSec": 60,
+      "start": "bottle",
+      "mistakes": [
+        "Swinging",
+        "Shrugging the shoulder up",
+        "Going far above shoulder height",
+        "Dropping the arm"
+      ],
+      "levels": [
+        {
+          "id": "bottle",
+          "short": "bottle",
+          "name": "Side raise with a bottle",
+          "load": {
+            "kind": "hand",
+            "start": 1.5,
+            "step": 0.5,
+            "max": 6
+          },
+          "datasetId": "One-Arm_Side_Laterals",
+          "photoNote": "Use a bottle instead of a dumbbell.",
+          "cue": "Right arm first. Lead with your elbow, up to shoulder height.",
+          "steps": [
+            "Stand tall with a bottle in one hand and hold on to something with the other.",
+            "Raise the arm out to the side, elbow a little bent, up to shoulder height.",
+            "Lower for 2-3 seconds.",
+            "Right arm first, then the left arm with the same number of reps."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-curl",
+      "name": "One-arm curl",
+      "muscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "region": "upper",
+      "type": "isolation",
+      "side": "oneArm",
+      "lastSetToFailure": true,
+      "extraRight": true,
+      "reps": {
+        "min": 10,
+        "max": 20
+      },
+      "restSec": 60,
+      "start": "bottle",
+      "mistakes": [
+        "Swinging the body",
+        "Elbow moving forward",
+        "Half reps",
+        "Rushing the way down"
+      ],
+      "levels": [
+        {
+          "id": "bottle",
+          "short": "bottle",
+          "name": "One-arm curl with a bottle or canister",
+          "load": {
+            "kind": "hand",
+            "start": 2.5,
+            "step": 0.5,
+            "max": 15
+          },
+          "datasetId": "Dumbbell_Bicep_Curl",
+          "photoNote": "One arm at a time, with a bottle, a canister with a handle, or a bag.",
+          "cue": "Right arm first. Elbow still at your side, arm fully straight at the bottom.",
+          "steps": [
+            "Hold the weight in one hand with your arm straight.",
+            "Keep your elbow at your side and curl up.",
+            "Lower for 2-3 seconds until the arm is straight.",
+            "Right arm first, then the left arm with the same number of reps."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-triceps",
+      "name": "Overhead triceps extension",
+      "muscles": [
+        "Triceps"
+      ],
+      "region": "upper",
+      "type": "isolation",
+      "side": "oneArm",
+      "lastSetToFailure": true,
+      "reps": {
+        "min": 10,
+        "max": 20
+      },
+      "restSec": 60,
+      "start": "bottle",
+      "mistakes": [
+        "Elbow moving out to the side",
+        "Arching the back",
+        "Short reps",
+        "A loose cap over your head"
+      ],
+      "levels": [
+        {
+          "id": "bottle",
+          "short": "bottle",
+          "name": "Overhead triceps extension with a bottle",
+          "load": {
+            "kind": "hand",
+            "start": 1.5,
+            "step": 0.5,
+            "max": 10
+          },
+          "datasetId": "Standing_One-Arm_Dumbbell_Triceps_Extension",
+          "photoNote": "Use a bottle instead of a dumbbell.",
+          "cue": "Right arm first. The elbow points up and stays still.",
+          "steps": [
+            "Check that the cap is tight. Hold the bottle over your head with a straight arm.",
+            "Bend the elbow and lower the bottle behind your head for 2-3 seconds, until you feel a stretch.",
+            "Straighten the arm again. Only the forearm moves.",
+            "Right arm first, then the left arm with the same number of reps."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-calf-raise",
+      "name": "Calf raise",
+      "muscles": [
+        "Calves"
+      ],
+      "region": "lower",
+      "type": "isolation",
+      "side": "both",
+      "lastSetToFailure": true,
+      "reps": {
+        "min": 10,
+        "max": 25
+      },
+      "restSec": 60,
+      "start": "two-legs",
+      "mistakes": [
+        "Bouncing at the bottom",
+        "Half reps",
+        "Bending the knees",
+        "Not holding on to anything"
+      ],
+      "levels": [
+        {
+          "id": "two-legs",
+          "short": "two legs",
+          "name": "Calf raise on a step, two legs",
+          "datasetId": "Standing_Calf_Raises",
+          "photoNote": "A stair or a sturdy step works. Hold on to a wall or rail.",
+          "cue": "Heels low for 2 seconds, then as high as you can.",
+          "steps": [
+            "Stand with the front of your feet on a stair and hold on to the rail or wall.",
+            "Let your heels sink for 2 seconds until you feel a stretch.",
+            "Push up as high as you can and hold for 1 second.",
+            "No stairs? Do it on the floor and hold the top for 2 seconds."
+          ]
+        },
+        {
+          "id": "one-leg",
+          "short": "one leg",
+          "name": "Calf raise on a step, one leg",
+          "perLeg": true,
+          "datasetId": "Standing_Calf_Raises",
+          "photoNote": "The photo is with two legs. You use one.",
+          "cue": "Heel low for 2 seconds, then as high as you can.",
+          "steps": [
+            "Stand on one foot on a stair and hold on to the rail or wall.",
+            "Let the heel sink for 2 seconds.",
+            "Push up as high as you can and hold for 1 second.",
+            "Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "one-leg-bag",
+          "short": "with backpack",
+          "name": "Calf raise on one leg, with backpack",
+          "perLeg": true,
+          "load": {
+            "kind": "bag",
+            "start": 3,
+            "step": 3,
+            "max": 24
+          },
+          "datasetId": "Standing_Calf_Raises",
+          "photoNote": "The photo is with two legs and no backpack.",
+          "cue": "Hold on well, and keep the pause at the bottom.",
+          "steps": [
+            "Put the backpack on with the straps tight and hold on to the rail.",
+            "Stand on one foot on a stair and let the heel sink for 2 seconds.",
+            "Push up as high as you can and hold for 1 second.",
+            "Do all reps on one leg, then change legs."
+          ]
+        }
+      ]
+    }
+  ]
+}

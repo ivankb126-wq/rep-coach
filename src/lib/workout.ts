@@ -29,6 +29,7 @@ import {
   type Step,
   type WorkSet,
 } from './engine';
+import type { HomeState } from './home';
 import { lastSetToFailureAllowed, phaseForWeek } from './program';
 import type { Exercise, Program, WorkoutKey } from './types';
 
@@ -41,6 +42,8 @@ export interface LoggedSet {
   rir?: number;
   /** Practice set: the rep at which he thought 2 were left. `reps` is where he really stopped. */
   guess?: number;
+  /** At home: which version of the exercise. */
+  level?: string;
   at: number;
 }
 
@@ -51,7 +54,8 @@ export interface SessionExercise {
   exerciseId: string;
   /** History key: exercise id, plus "@smith" on the Smith machine, or "~<dataset id>" for a swap. */
   key: string;
-  kind: LoadKind;
+  /** How the weight is counted. 'home': a version from data/home.json, with its own rules (home.ts). */
+  kind: LoadKind | 'home';
   restSec: number;
   /** Planned steps, fixed when the workout starts. */
   steps: Step[];
@@ -67,7 +71,14 @@ export interface SessionExercise {
   practice?: boolean;
   /** Swapped for today (machine busy): the swap's dataset id. Its history is kept apart. */
   swapId?: string;
+  /** At home: the version planned for today. */
+  home?: HomeState;
 }
+
+/** A gym exercise: its weight comes from the gym rules. */
+export type GymSessionExercise = SessionExercise & { kind: LoadKind };
+
+export const isGymExercise = (se: SessionExercise): se is GymSessionExercise => se.kind !== 'home';
 
 /** History key for a swap, so a leg press never counts as a squat. */
 export function swapHistoryKey(exerciseId: string, datasetId: string): string {
@@ -78,6 +89,13 @@ export interface WorkoutSession {
   id: string;
   date: ISODate;
   workout: WorkoutKey;
+  /** Done at home. Without it: in the gym. */
+  place?: 'home';
+  /** Home: only the first exercises. */
+  short?: boolean;
+  /** Home: reps in reserve asked for that day. */
+  targetRir?: number;
+  /** Week of the gym program. At home: the week on the calendar. */
   week: number;
   lighter: boolean;
   startedAt: number;
@@ -301,7 +319,10 @@ function dropFrom(p: Program, ex: Exercise, kind: LoadKind, kg: number, gym: Gym
   return step !== kg && step > 0 ? step : null;
 }
 
-/** The longest gap without a finished gym workout between two dates, in days. */
+/** Strength at home does not keep him used to the gym weights, so for those only gym workouts count. */
+export const gymOnly = (sessions: WorkoutSession[]) => sessions.filter((s) => s.place !== 'home');
+
+/** The longest gap without a finished workout between two dates, in days. */
 export function longestGap(sessions: WorkoutSession[], from: ISODate, to: ISODate): number {
   const dates = sessions.filter((s) => s.finishedAt !== undefined && s.date > from && s.date < to).map((s) => s.date);
   const all = [from, ...dates.sort(), to];
@@ -321,7 +342,7 @@ export function easierFor(p: Program, ex: Exercise, kind: LoadKind, key: string,
   const h = historyFor(sessions, key);
   const last = h[h.length - 1];
   if (!last) return null;
-  const days = longestGap(sessions, last.date, date);
+  const days = longestGap(gymOnly(sessions), last.date, date);
   if (last.pain) {
     const used = (last.sets[0] as WorkSet).weightKg;
     return { reason: 'pain', dropToKg: dropFrom(p, ex, kind, used, gym, p.rules.stall.dropPercent) ?? used, returnKg: last.returnKg ?? used, days };
@@ -334,7 +355,7 @@ export function easierFor(p: Program, ex: Exercise, kind: LoadKind, key: string,
 }
 
 /** How many times in a row this exercise hurt. */
-export function painStreak(history: ExerciseHistory[]): number {
+export function painStreak(history: { pain?: boolean }[]): number {
   let n = 0;
   for (let i = history.length - 1; i >= 0 && history[i]?.pain; i--) n++;
   return n;
@@ -344,6 +365,7 @@ export function painStreak(history: ExerciseHistory[]): number {
 
 /** Machine exercises that are safe to take to the last rep: small, both sides, not in a session that is light on purpose. */
 export function practiceDue(p: Program, s: WorkoutSession, se: SessionExercise, sessions: WorkoutSession[], skippedOn: ISODate | null): boolean {
+  if (!isGymExercise(se)) return false;
   const ex = exerciseById(p, se.exerciseId);
   const step = currentStep(se);
   if (step?.kind !== 'work' || step.set !== step.of || step.of < 2) return false;
@@ -379,7 +401,7 @@ export interface StepSuggestion {
 export interface SuggestContext {
   p: Program;
   ex: Exercise;
-  se: SessionExercise;
+  se: GymSessionExercise;
   week: number;
   gym: GymSettings;
   history: ExerciseHistory[];
@@ -545,7 +567,7 @@ export function dropSuggestion(c: SuggestContext): { dropToKg: number; returnKg:
 export function stepLabel(step: Step): string {
   switch (step.kind) {
     case 'bike':
-      return 'Bike';
+      return step.home ? 'Warm-up' : 'Bike';
     case 'warmup':
       return `Warm-up ${step.index}`;
     case 'work':

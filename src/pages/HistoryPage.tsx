@@ -29,7 +29,7 @@ export function HistoryList({ rows }: { rows: Row[] }) {
             <span class="small muted">
               {formatLong(r.workout ? r.workout.date : r.run.date)} ·{' '}
               {r.workout
-                ? setsText(workSetCount(r.workout))
+                ? `${r.workout.place === 'home' ? 'at home, ' : ''}${setsText(workSetCount(r.workout))}`
                 : `${Math.max(1, Math.round((r.run.durationSec ?? 0) / 60))} min${r.run.feel ? `, ${feelText(r.run.feel)}` : ''}`}
             </span>
           </span>
@@ -80,7 +80,7 @@ function PastWorkout({ s, settings }: { s: WorkoutSession; settings: AppSettings
     <>
       <div>
         <div class="dateline">
-          {formatLong(s.date)} · Week {s.week}
+          {formatLong(s.date)} · {s.place === 'home' ? 'At home' : `Week ${s.week}`}
           {s.lighter ? ' · lighter week' : ''}
         </div>
         <h1 class="title">{p.workouts[s.workout].name}</h1>
@@ -122,7 +122,7 @@ function PastWorkout({ s, settings }: { s: WorkoutSession; settings: AppSettings
                   return (
                     <div class={`past-set${x.kind === 'warmup' ? ' muted' : ''}`}>
                       <span>{stepLabel(step)}</span>
-                      <span>{setValue(x, e.kind)}</span>
+                      <span>{setValue(x, e)}</span>
                     </div>
                   );
                 })
@@ -133,7 +133,7 @@ function PastWorkout({ s, settings }: { s: WorkoutSession; settings: AppSettings
         })}
       </div>
       {skipped.length > 0 && <div class="small muted">Not done: {skipped.map((e) => shownOf(e).name).join(', ')}.</div>}
-      <div class="small muted">A correction also changes the weights the app suggests next time.</div>
+      <div class="small muted">{s.place === 'home' ? 'A correction also changes what the app suggests next time.' : 'A correction also changes the weights the app suggests next time.'}</div>
       {confirm ? (
         <div class="card small">
           Delete this workout and all its sets? This cannot be undone.
