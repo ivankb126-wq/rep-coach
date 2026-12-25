@@ -72,7 +72,7 @@ describe('sessions', () => {
   it('no rest after the very last set of the workout', () => {
     const s = newSession(p, 'A', '2026-12-07', 3, opts, 0, 's1');
     s.exercises.forEach((e, i) => {
-      if (i < 5) e.skipped = true;
+      if (i !== 5) e.skipped = true;
     });
     const curl = s.exercises[5] as SessionExercise;
     logStep(curl, { weightKg: 8, reps: 11, rir: 2 }); // right

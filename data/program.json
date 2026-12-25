@@ -163,6 +163,19 @@
           "equipment": "dumbbell",
           "note": "One arm at a time, right arm first.",
           "datasetId": "Incline_Dumbbell_Curl"
+        },
+        {
+          "id": "standing-calf-raise",
+          "name": "Standing calf raise",
+          "sets": 2,
+          "reps": { "min": 10, "max": 15 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "lower",
+          "equipment": "machine",
+          "note": "Pause 1-2 s in the bottom stretch.",
+          "datasetId": "Standing_Calf_Raises"
         }
       ]
     },
@@ -225,6 +238,19 @@
           "equipment": "dumbbell",
           "note": "Go deep, rear knee close to the floor.",
           "datasetId": "Split_Squat_with_Dumbbells"
+        },
+        {
+          "id": "dumbbell-lateral-raise",
+          "name": "Dumbbell lateral raise",
+          "sets": 2,
+          "reps": { "min": 12, "max": 20 },
+          "restSec": 90,
+          "type": "isolation",
+          "side": "both",
+          "region": "upper",
+          "equipment": "dumbbell",
+          "note": "Light weight, last set to failure.",
+          "datasetId": "Side_Lateral_Raise"
         },
         {
           "id": "overhead-cable-triceps-extension",

@@ -75,11 +75,10 @@ describe('data/home.json', () => {
       }
     }
   });
-  it('trains every muscle group of the gym plan at least 4 sets a week, calves 2', () => {
+  it('trains every muscle group at least 4 sets a week', () => {
     const count: Record<string, number> = {};
     for (const k of ['A', 'B', 'C'] as const) for (const { ex: e, sets } of homeItems(k, NOTHING, false, false)) for (const m of e.muscles) count[m] = (count[m] ?? 0) + sets;
-    for (const m of ['Chest', 'Upper back', 'Front thighs', 'Back thighs', 'Shoulders', 'Biceps', 'Triceps']) expect([m, (count[m] ?? 0) >= (m === 'Shoulders' ? 3 : 4)]).toEqual([m, true]);
-    expect(count.Calves).toBe(2);
+    for (const m of ['Chest', 'Upper back', 'Front thighs', 'Back thighs', 'Shoulders', 'Biceps', 'Triceps', 'Side shoulders', 'Calves']) expect([m, (count[m] ?? 0) >= (m === 'Shoulders' ? 3 : 4)]).toEqual([m, true]);
   });
   it('the short version is about 25 minutes, the full one 35 to 60', () => {
     for (const k of ['A', 'B', 'C'] as const) {
@@ -109,10 +108,12 @@ describe('moving between versions', () => {
     const top = entry('counter', [[20, 1], [20, 1], [20, 0]]);
     expect(plan([top])).toMatchObject({ pos: { level: 'counter' }, change: 'once-more' });
     expect(plan([top, top])).toMatchObject({ pos: { level: 'sofa' }, change: 'up' });
-    expect(plan([top, entry('counter', [[20, 1], [18, 1], [16, 1]]), top]).change).toBe('once-more');
+    expect(plan([top, entry('counter', [[20, 1], [17, 1], [15, 1]]), top]).change).toBe('once-more');
+    // Later sets may be a bit shorter: that is normal tiredness.
+    expect(plan([top, entry('counter', [[20, 1], [18, 1], [16, 0]])]).change).toBe('up');
     expect(plan([entry('counter', [[20, 3], [20, 3], [20, 3]])]).pos.level).toBe('sofa');
   });
-  it('ending a set at the limit does not count as the top, except the last one', () => {
+  it('a first set at the limit does not count as the top', () => {
     const hard = entry('counter', [[20, 0], [20, 1], [20, 1]]);
     expect(plan([hard, hard]).change).toBe('same');
   });
@@ -122,6 +123,29 @@ describe('moving between versions', () => {
     const press = ex('press');
     const full = entry('bottles', [[20, 1], [20, 1], [20, 1]], { kg: 8 });
     expect(plan([full, full], press)).toMatchObject({ pos: { level: 'pike-sofa', kg: 0 }, change: 'up' });
+  });
+  it('an easy set adds about 30% more weight, at least 2 steps, but not after a day that was easy on purpose', () => {
+    const press = ex('press');
+    expect(plan([entry('bottles', [[20, 3], [20, 3], [20, 2]], { kg: 6 })], press).pos.kg).toBe(8);
+    expect(plan([entry('bottles', [[20, 3], [20, 3], [20, 2]], { kg: 2 })], press).pos.kg).toBe(3);
+    expect(plan([entry('bottles', [[20, 1], [18, 1], [16, 1]], { kg: 4 })], press).pos.kg).toBe(4.5);
+    expect(plan([entry('bottles', [[20, 3], [20, 3]], { kg: 4, easyFor: 'break' })], press).pos.kg).toBe(4.5);
+    // Also during a workout, after the learning weeks.
+    const all: WorkoutSession[] = [];
+    for (let i = 0; i < 6; i++) all.push(done('C', `2027-01-${String(4 + i * 2).padStart(2, '0')}`, all, () => [12, 2]));
+    const s = newHomeSession(p, 'C', '2027-01-16', 2, opts(all), 0, 'x');
+    const se = s.exercises.find((e) => e.exerciseId === 'home-press') as SessionExercise;
+    expect(s.targetRir).toBe(1);
+    const kg = se.home!.start.kg;
+    se.sets.push({ kind: 'work', level: 'bottles', weightKg: kg, reps: 20, rir: 3, at: 0 });
+    expect(currentPos(s, se, NOTHING, homeHistory(all, 'home-press'))).toMatchObject({ change: 'up', pos: { kg: kg + 1 } });
+    s.lighter = true;
+    expect(currentPos(s, se, NOTHING, homeHistory(all, 'home-press')).change).toBe('same');
+  });
+  it('the back of the thighs starts with a loaded bend, and the one-leg sit has a step in between', () => {
+    expect(plan([], ex('hinge')).pos).toEqual({ level: 'two-leg-hinge', kg: 8 });
+    expect(easierPos(ex('hinge'), NOTHING, { level: 'two-leg-hinge', kg: 2 })?.level).toBe('one-leg-bridge');
+    expect(harderPos(ex('chair-squat'), NOTHING, { level: 'two-up', kg: 0 })?.level).toBe('one-leg-high');
   });
   it('a first set below the range goes one version easier next time', () => {
     expect(plan([entry('floor', [[6, 0], [6, 0]])])).toMatchObject({ pos: { level: 'sofa' }, change: 'down' });
@@ -190,6 +214,21 @@ describe('a home workout', () => {
     const s = newHomeSession(p, 'A', '2027-01-08', 2, opts(all), 0, 'x');
     expect(s.exercises[0]!.steps.filter((x) => x.kind === 'work')).toHaveLength(3);
     expect(s.exercises.find((e) => e.exerciseId === 'home-curl')!.steps.at(-1)).toEqual({ kind: 'extraRight' });
+  });
+  it('after 24 workouts: one more set on the exercises with 3, but not in a short workout or a lighter week', () => {
+    const one = done('A', '2027-01-04', []);
+    const all = Array.from({ length: 24 }, (_, i) => ({ ...one, id: `n${i}`, startedAt: one.startedAt + i }));
+    const sets = (o: Partial<HomeStartOptions>, n = 24) => newHomeSession(p, 'A', '2027-01-06', 9, opts(all.slice(0, n), o), 0, 'x').exercises.map((e) => e.steps.filter((x) => x.kind === 'work' && x.side !== 'left').length);
+    expect(sets({}, 23)).toEqual([3, 3, 3, 2, 2, 2, 2]);
+    expect(sets({})).toEqual([4, 4, 4, 2, 2, 2, 2]);
+    expect(sets({ short: true })).toEqual([3, 3, 3]);
+    expect(sets({ lighter: true })).toEqual([2, 2, 2, 1, 1, 1, 1]);
+  });
+  it('one extra right-arm set for the triceps, on B only', () => {
+    const one = done('A', '2027-01-04', []);
+    const all = Array.from({ length: 6 }, (_, i) => ({ ...one, id: `n${i}`, startedAt: one.startedAt + i }));
+    const extra = (k: 'A' | 'B' | 'C') => newHomeSession(p, k, '2027-01-06', 2, opts(all), 0, 'x').exercises.filter((e) => e.steps.some((x) => x.kind === 'extraRight')).map((e) => e.exerciseId);
+    expect([extra('A'), extra('B'), extra('C')]).toEqual([['home-curl'], ['home-triceps'], ['home-curl']]);
   });
   it('finds the right version while training: easy goes up at once, too hard goes down', () => {
     const s = newHomeSession(p, 'A', '2026-12-26', 1, opts([]), 0, 'x');

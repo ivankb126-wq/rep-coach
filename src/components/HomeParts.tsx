@@ -88,7 +88,7 @@ export function HomeGuide({ ex, kit, level: now }: { ex: HomeExercise; kit: Home
               </button>
             ))}
           </div>
-          <div class="small muted">Tap one to see how it goes. The app moves you up when every set reaches the top of the range.</div>
+          <div class="small muted">Tap one to see how it goes. The app moves you up when your first set reaches the top of the range and the others come close.</div>
         </>
       )}
       {ex.wrists && <div class="small warning-text">{WRISTS_NOTE}</div>}
@@ -116,7 +116,7 @@ export function BottleTips() {
 }
 
 /** A home exercise in the day's list. */
-export function HomeRow({ ex, sets, n, kit, date }: { ex: HomeExercise; sets: number; n: number; kit: HomeKit; date: string }) {
+export function HomeRow({ ex, sets, extraRight, n, kit, date }: { ex: HomeExercise; sets: number; extraRight: boolean; n: number; kit: HomeKit; date: string }) {
   const [open, setOpen] = useState(false);
   const sessions = getSessions();
   const h = homeHistory(sessions, ex.id);
@@ -134,6 +134,7 @@ export function HomeRow({ ex, sets, n, kit, date }: { ex: HomeExercise; sets: nu
           <span class="ex-plan" style="display:block">
             {sets} × {rangeText(repsOf(ex, l))}
             {l.perLeg ? ' per leg' : ''}
+            {extraRight ? ' + 1 right arm' : ''}
             {ex.side === 'oneArm' ? ' · right arm first' : ` · rest ${formatRest(ex.restSec)}`}
           </span>
           {easy?.reason === 'pain' && (

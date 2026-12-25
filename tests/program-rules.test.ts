@@ -72,10 +72,10 @@ describe('extra right-arm set (spec 3e)', () => {
 
 describe('session estimate (spec 3h)', () => {
   it('counts exercises and hard sets per phase', () => {
-    expect(summarizeWorkout(p, p.workouts.A, 1, false)).toMatchObject({ exercises: 6, hardSets: 12 });
-    expect(summarizeWorkout(p, p.workouts.A, 3, false)).toMatchObject({ exercises: 6, hardSets: 15 });
-    expect(summarizeWorkout(p, p.workouts.A, 3, true)).toMatchObject({ hardSets: 16, extraRightArmSets: 1 });
-    expect(summarizeWorkout(p, p.workouts.A, 9, true)).toMatchObject({ hardSets: 18, extraRightArmSets: 0 });
+    expect(summarizeWorkout(p, p.workouts.A, 1, false)).toMatchObject({ exercises: 7, hardSets: 14 });
+    expect(summarizeWorkout(p, p.workouts.A, 3, false)).toMatchObject({ exercises: 7, hardSets: 17 });
+    expect(summarizeWorkout(p, p.workouts.A, 3, true)).toMatchObject({ hardSets: 18, extraRightArmSets: 1 });
+    expect(summarizeWorkout(p, p.workouts.A, 9, true)).toMatchObject({ hardSets: 20, extraRightArmSets: 0 });
     expect(summarizeWorkout(p, p.workouts.C, 3, false)).toMatchObject({ exercises: 7, hardSets: 17 });
   });
 
@@ -83,9 +83,9 @@ describe('session estimate (spec 3h)', () => {
     // Workout A, week 3, no extra set:
     // warm-up 5 min bike + 2 x (45 + 60) = 510 s
     // squat 60 + 3 x (45 + 120) = 555; bench 555; pulldown 555
-    // leg curl 60 + 2 x (45 + 90) = 330; lateral raise 330
+    // leg curl 60 + 2 x (45 + 90) = 330; lateral raise 330; calf raise 330
     // incline curl (one arm) 60 + 2 x (90 + 90) = 420
-    const sec = 510 + 555 * 3 + 330 * 2 + 420;
+    const sec = 510 + 555 * 3 + 330 * 3 + 420;
     expect(summarizeWorkout(p, p.workouts.A, 3, false).minutes).toBe(Math.round(sec / 60));
   });
 

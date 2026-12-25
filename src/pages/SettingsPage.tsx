@@ -149,7 +149,7 @@ export function SettingsPage({ settings, sessions, runs }: { settings: AppSettin
           <span>
             <b>Extra right-arm set</b>
             <span class="small muted" style="display:block">
-              Weeks 1-{p.extraRightArmSet.untilWeek}: one extra right-arm-only set on the incline curl and the overhead triceps extension.
+              Weeks 1-{p.extraRightArmSet.untilWeek}: one extra right-arm-only set on the incline curl and the overhead triceps extension. At home: on the curl and the triceps extension, after your first workouts.
             </span>
           </span>
           <input

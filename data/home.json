@@ -9,7 +9,13 @@
     "rir": 1,
     "effort": "Stop each set with about 1 good rep left. The last set of small exercises and push-ups can go to your limit."
   },
+  "volume": {
+    "afterWorkouts": 24,
+    "addSets": 1
+  },
   "sessionsToStepUp": 2,
+  "laterSetsPercent": 80,
+  "easyJumpPercent": 30,
   "shortExercises": 3,
   "warmup": {
     "minutes": 4,
@@ -24,6 +30,7 @@
   "weights": [
     "1 litre of dry sand weighs about 1.5 kg, and 1 litre of water weighs 1 kg.",
     "A 1.5 litre bottle full of sand is a bit over 2 kg.",
+    "Need more than one bottle holds? Fill a canister with a handle part of the way, or tape two bottles tightly together.",
     "A 5 litre canister with a handle holds about 7-8 kg of sand. Good for curls and rows.",
     "Weigh them once on your bathroom scale and write the kilos on them.",
     "Close the caps tight and put tape over them. Do not throw or swing them."
@@ -53,6 +60,11 @@
       },
       {
         "id": "home-curl",
+        "sets": 2,
+        "extraRight": true
+      },
+      {
+        "id": "home-calf-raise",
         "sets": 2
       }
     ],
@@ -74,8 +86,13 @@
         "sets": 2
       },
       {
-        "id": "home-triceps",
+        "id": "home-side-raise",
         "sets": 2
+      },
+      {
+        "id": "home-triceps",
+        "sets": 2,
+        "extraRight": true
       },
       {
         "id": "home-calf-raise",
@@ -105,7 +122,8 @@
       },
       {
         "id": "home-curl",
-        "sets": 2
+        "sets": 2,
+        "extraRight": true
       },
       {
         "id": "home-triceps",
@@ -254,13 +272,27 @@
           ]
         },
         {
+          "id": "one-leg-high",
+          "short": "one leg, high seat",
+          "name": "One-leg sit to a high seat",
+          "perLeg": true,
+          "cue": "One leg does all of it. The higher the seat, the easier.",
+          "steps": [
+            "Use a seat 10-15 cm higher than a chair: a bar stool against a wall, the arm of a heavy sofa, or a chair with firm cushions that do not slide.",
+            "Stand on one leg, with the other leg out in front and a hand near a wall.",
+            "Sit down for 3 seconds until you just touch the seat.",
+            "Stand up with the same leg.",
+            "Do all reps on one leg, then change legs."
+          ]
+        },
+        {
           "id": "one-leg",
           "short": "one leg",
           "name": "One-leg sit to chair",
           "perLeg": true,
-          "cue": "One leg does all of it. A cushion on the seat makes it easier.",
+          "cue": "One leg does all of it. Too hard? Go back to the high seat.",
           "steps": [
-            "Put the chair against a wall. Add a firm cushion if you can't get up yet.",
+            "Put the chair against a wall, so it cannot slide.",
             "Stand on one leg, with the other leg out in front.",
             "Sit down for 3 seconds until you just touch the seat.",
             "Stand up with the same leg.",
@@ -628,7 +660,7 @@
     },
     {
       "id": "home-hinge",
-      "name": "Hip lift",
+      "name": "Backpack bend",
       "muscles": [
         "Back thighs",
         "Glutes"
@@ -642,17 +674,17 @@
         "max": 15
       },
       "restSec": 90,
-      "start": "bridge",
+      "start": "two-leg-hinge",
       "mistakes": [
-        "Arching the lower back",
-        "Pushing through the toes",
-        "Rounding the back when you bend over",
-        "Turning the hips open"
+        "Rounding the back",
+        "Bending the knees more and more, like a squat",
+        "Letting the bag swing away from the legs",
+        "Arching the lower back in the hip lift"
       ],
       "levels": [
         {
           "id": "bridge",
-          "short": "two legs",
+          "short": "hip lift",
           "name": "Hip lift on two legs",
           "datasetId": "Butt_Lift_Bridge",
           "cue": "Push through your heels and squeeze your glutes for 1 second at the top.",
@@ -665,7 +697,7 @@
         },
         {
           "id": "one-leg-bridge",
-          "short": "one leg",
+          "short": "one-leg hip lift",
           "name": "Hip lift on one leg",
           "perLeg": true,
           "datasetId": "Single_Leg_Glute_Bridge",
@@ -675,6 +707,26 @@
             "Push through the heel and lift your hips.",
             "Hold for 1 second with your hips level.",
             "Lower for 2-3 seconds. Do all reps on one leg, then change legs."
+          ]
+        },
+        {
+          "id": "two-leg-hinge",
+          "short": "two-leg bend",
+          "name": "Backpack bend on two legs",
+          "load": {
+            "kind": "bag",
+            "start": 8,
+            "step": 2,
+            "max": 24
+          },
+          "datasetId": "Stiff-Legged_Dumbbell_Deadlift",
+          "photoNote": "Use a backpack instead of dumbbells. Hold it by the top handle with both hands.",
+          "cue": "Push your hips back with a flat back, bag close to your legs. You should feel the back of your thighs stretch.",
+          "steps": [
+            "Hold the backpack by its handle with both hands, in front of your thighs. Feet hip width apart.",
+            "Bend your knees a little and keep them like that.",
+            "Push your hips back for 2-3 seconds, back flat and bag close to your legs, until you feel a strong stretch in the back of your thighs.",
+            "Come up by pushing your hips forward. Do not lean back at the top."
           ]
         },
         {
@@ -817,7 +869,6 @@
       "type": "isolation",
       "side": "oneArm",
       "lastSetToFailure": true,
-      "extraRight": true,
       "reps": {
         "min": 10,
         "max": 20

@@ -39,8 +39,6 @@ export interface HomeExercise {
   lastSetToFailure?: boolean;
   /** Hands carry body weight: show the note about the old fracture. */
   wrists?: boolean;
-  /** One more set for the right arm, when that setting is on (after the learning workouts). */
-  extraRight?: boolean;
   reps: Range;
   restSec: number;
   /** Version to try first. */
@@ -55,11 +53,19 @@ export interface HomeSlot {
   sets: number;
   /** Used when no version of the exercise can be done with what he has. */
   fallback?: string;
+  /** One more set for the right arm, when that setting is on (after the learning workouts). */
+  extraRight?: boolean;
 }
 
 export interface HomePlan {
   learn: { workouts: number; sets: number; rir: number; effort: string };
   build: { rir: number; effort: string };
+  /** After this many workouts: more sets on the exercises with 3, like weeks 9-12 in the gym. Not in short workouts. */
+  volume: { afterWorkouts: number; addSets: number };
+  /** The first set decides. The later ones only need this share of the top reps. */
+  laterSetsPercent: number;
+  /** A first set at the top with 3 or more left: this much more weight, at least 2 steps. */
+  easyJumpPercent: number;
   /** Sessions in a row at the top of the range before the next body weight version. */
   sessionsToStepUp: number;
   shortExercises: number;
@@ -96,26 +102,29 @@ export const repsOf = (ex: HomeExercise, l: HomeLevel): Range => l.reps ?? ex.re
 export interface HomeItem {
   ex: HomeExercise;
   sets: number;
+  extraRight?: boolean;
 }
 
 export const homeDone = (sessions: WorkoutSession[]) => sessions.filter((s) => isHome(s) && s.finishedAt !== undefined);
 
 /** The first workouts are for learning the moves: fewer sets, further from the limit. */
-export function homeStage(sessions: WorkoutSession[]): { learning: boolean; rir: number; left: number } {
+export function homeStage(sessions: WorkoutSession[]): { learning: boolean; rir: number; left: number; volume: boolean } {
   const n = homeDone(sessions).length;
   const learning = n < home.learn.workouts;
-  return { learning, rir: learning ? home.learn.rir : home.build.rir, left: Math.max(0, home.learn.workouts - n) };
+  return { learning, rir: learning ? home.learn.rir : home.build.rir, left: Math.max(0, home.learn.workouts - n), volume: n >= home.volume.afterWorkouts };
 }
 
 /** The exercises of a home workout. Short: only the first ones, which train the most muscle. */
-export function homeItems(workout: WorkoutKey, kit: HomeKit, learning: boolean, short: boolean): HomeItem[] {
+export function homeItems(workout: WorkoutKey, kit: HomeKit, learning: boolean, short: boolean, volume = false): HomeItem[] {
+  const more = volume && !short ? home.volume.addSets : 0;
   const seen = new Set<string>();
   const all = home.workouts[workout].flatMap((slot): HomeItem[] => {
     let ex = mustFind(slot.id);
     if (levelsFor(ex, kit).length === 0 && slot.fallback) ex = mustFind(slot.fallback);
     if (levelsFor(ex, kit).length === 0 || seen.has(ex.id)) return [];
     seen.add(ex.id);
-    return [{ ex, sets: learning ? Math.min(home.learn.sets, slot.sets) : slot.sets }];
+    const sets = learning ? Math.min(home.learn.sets, slot.sets) : slot.sets === 3 ? 3 + more : slot.sets;
+    return [{ ex, sets, ...(slot.extraRight ? { extraRight: true } : {}) }];
   });
   return short ? all.slice(0, home.shortExercises) : all;
 }
@@ -125,10 +134,10 @@ export function summarizeHome(p: Program, items: HomeItem[], levels: Record<stri
   const e = p.rules.estimate;
   let sec = home.warmup.minutes * 60;
   let hardSets = 0;
-  items.forEach(({ ex, sets }, i) => {
+  items.forEach(({ ex, sets, extraRight: slotExtra }, i) => {
     const n = lighter ? lighterSets(p, sets) : sets;
     const sides = ex.side === 'oneArm' || levels[ex.id]?.perLeg ? 2 : 1;
-    const extra = extraRight && ex.extraRight && !lighter && !learning ? 1 : 0;
+    const extra = extraRight && slotExtra && !lighter && !learning ? 1 : 0;
     sec += e.setupSec + n * (e.workSec * sides + ex.restSec) + extra * (e.workSec + ex.restSec);
     // The very last rest is not needed.
     if (i === items.length - 1) sec -= ex.restSec;
@@ -231,12 +240,16 @@ const repsAt = (s: HomeSet, rir: number) => s.reps + Math.min(0, s.rir - rir);
 /** While learning, one rep closer to the limit than asked is fine: guessing "3 left" takes practice. */
 const tooHard = (ex: HomeExercise, s: HomeSet, rir: number) => s.reps < repsOf(ex, levelOf(ex, s.level)).min || repsAt(s, rir) + (rir >= home.learn.rir ? 1 : 0) < repsOf(ex, levelOf(ex, s.level)).min;
 
-/** Every set of the session at the top of the range with the effort asked for, all on the same version. */
+/** The first set at the top of the range with the effort asked for, the later ones close to it: fewer reps there is normal tiredness. */
 function atTop(ex: HomeExercise, e: HomeEntry): boolean {
   const first = e.sets[0] as HomeSet;
   const { max } = repsOf(ex, levelOf(ex, first.level));
-  const failureOk = ex.lastSetToFailure === true && e.rir < home.learn.rir;
-  return e.sets.every((s, i) => samePos(s, first) && s.reps >= max && (s.rir >= e.rir || (failureOk && i === e.sets.length - 1)));
+  return first.reps >= max && first.rir >= e.rir && e.sets.every((s) => samePos(s, first) && s.reps >= Math.floor((max * home.laterSetsPercent) / 100));
+}
+
+/** How many weight steps to go up after an easy set. Light starting weights would take weeks one step at a time. */
+function easySteps(l: HomeLevel, kg: number): number {
+  return l.load ? Math.max(2, Math.ceil((kg * home.easyJumpPercent) / 100 / l.load.step)) : 1;
 }
 
 /** This version was too hard in one of the last two sessions, so do not hurry back to it. */
@@ -288,12 +301,13 @@ export function planHome(ex: HomeExercise, kit: HomeKit, history: HomeEntry[], s
   }
 
   if (atTop(ex, last)) {
-    const up = harderPos(ex, kit, at, history);
+    const easy = first.rir >= 3 && !last.easyFor && !last.pain;
+    const up = harderPos(ex, kit, at, history, easy ? easySteps(levelOf(ex, at.level), at.kg) : 1);
     if (!up) return { pos: at, change: 'top', reps: Array(sets).fill(repsOf(ex, levelOf(ex, at.level)).max) };
     // A heavier bag is a small step. The next version is a big one, so it takes two good sessions, or a very easy one.
     const before = history[history.length - 2];
     const twice = home.sessionsToStepUp < 2 || (before !== undefined && samePos(before.sets[0] as HomeSet, first) && atTop(ex, before));
-    if (up.level === at.level || twice || (last.sets.every((s) => s.rir >= 3) && !failedLately(ex, history, up.level))) return fresh(up, 'up');
+    if (up.level === at.level || twice || (easy && !failedLately(ex, history, up.level))) return fresh(up, 'up');
     return { pos: at, change: 'once-more', reps: Array(sets).fill(repsOf(ex, levelOf(ex, at.level)).max) };
   }
 
@@ -360,7 +374,7 @@ export interface HomeStartOptions {
 
 export function newHomeSession(p: Program, workout: WorkoutKey, date: ISODate, week: number, o: HomeStartOptions, now: number, id: string): WorkoutSession {
   const stage = homeStage(o.sessions);
-  const exercises = homeItems(workout, o.kit, stage.learning, o.short).map(({ ex, sets }, i): SessionExercise => {
+  const exercises = homeItems(workout, o.kit, stage.learning, o.short, stage.volume).map(({ ex, sets, extraRight }, i): SessionExercise => {
     const easy = homeEasier(p, ex, o.kit, o.sessions, date);
     const half = o.lighter || easy !== null;
     const n = half ? lighterSets(p, sets) : sets;
@@ -375,7 +389,7 @@ export function newHomeSession(p: Program, workout: WorkoutKey, date: ISODate, w
       if (ex.side === 'oneArm') steps.push({ kind: 'work', set, of: n, side: 'right' }, { kind: 'work', set, of: n, side: 'left' });
       else steps.push({ kind: 'work', set, of: n });
     }
-    if (ex.extraRight && o.extraRightArm && !half && !stage.learning) steps.push({ kind: 'extraRight' });
+    if (extraRight && o.extraRightArm && !half && !stage.learning) steps.push({ kind: 'extraRight' });
     return {
       exerciseId: ex.id,
       key: homeKey(ex.id),
@@ -405,11 +419,11 @@ export function currentPos(s: WorkoutSession, se: SessionExercise, kit: HomeKit,
     const down = easierPos(ex, kit, at, history);
     return down ? { pos: down, change: 'down' } : { pos: at, change: 'same' };
   }
-  // Finding the right version: while everything is new, an easy set goes up straight away.
-  const finding = (history.length === 0 || rir >= home.learn.rir) && !se.easyFor && !s.lighter;
+  // An easy set gets more weight straight away. Another version straight away only while everything is new.
+  const finding = (levelOf(ex, at.level).load !== undefined || history.length === 0 || rir >= home.learn.rir) && !se.easyFor && !s.lighter;
   const { max } = repsOf(ex, levelOf(ex, at.level));
   if (finding && last.reps >= max && last.rir >= 3) {
-    const up = harderPos(ex, kit, at, history, 2);
+    const up = harderPos(ex, kit, at, history, easySteps(levelOf(ex, at.level), at.kg));
     if (up && !done.some((x) => compare(ex, x, up) >= 0) && (up.level === at.level || !failedLately(ex, history, up.level))) return { pos: up, change: 'up' };
   }
   return { pos: at, change: 'same' };
@@ -491,8 +505,8 @@ export function homeHint(s: WorkoutSession, se: SessionExercise, kit: HomeKit, h
     const plan = planHome(ex, kit, [...history, entryOf(s, se)], done.length);
     const what = posText(ex, plan.pos);
     const max = repsOf(ex, levelOf(ex, plan.pos.level)).max;
-    if (plan.change === 'up') return `Every set hit the top${arm}. Next time: ${what}.`;
-    if (plan.change === 'once-more') return `Every set hit ${max} reps${arm}. Do that once more and you move up.`;
+    if (plan.change === 'up') return `You reached the top of the range${arm}. Next time: ${what}.`;
+    if (plan.change === 'once-more') return `You reached ${max} reps${arm}. Do that once more and you move up.`;
     if (plan.change === 'top') return 'You reached the top of the hardest version. Next time, lower for 3-4 seconds on every rep.';
     if (plan.change === 'down') return `That was hard. Next time: ${what}, and build up from there.`;
     if (plan.change === 'back') return `Next time: back up to ${what}.`;
@@ -505,7 +519,7 @@ export function homeHint(s: WorkoutSession, se: SessionExercise, kit: HomeKit, h
   const last = done[done.length - 1] as HomeSet;
   if (done.length > 1 && tooHard(ex, last, s.targetRir ?? home.build.rir)) return 'Fewer reps now is normal tiredness. Stay with this version.';
   const max = repsOf(ex, levelOf(ex, pos.level)).max;
-  return `Good. Stay with ${posText(ex, pos)}. The goal over time is ${max} reps on every set${arm}.`;
+  return `Good. Stay with ${posText(ex, pos)}. The goal over time is ${max} reps on the first set${arm}, and almost as many after that.`;
 }
 
 /** The workout to offer on a day without one: A the first time, then the one that is planned furthest away. */

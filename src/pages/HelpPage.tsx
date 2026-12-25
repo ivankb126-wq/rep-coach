@@ -118,12 +118,12 @@ export function HelpPage({ settings, param, hasData }: { settings: AppSettings; 
         </p>
         <ul>
           <li>
-            <b>Versions instead of kilos.</b> Most exercises have easier and harder versions. When every set reaches the top of the rep range in{' '}
-            {home.sessionsToStepUp} workouts in a row, the app gives you the next version. With a backpack or bottle it adds a little weight first.
+            <b>Versions instead of kilos.</b> Most exercises have easier and harder versions. When your first set reaches the top of the rep range and the others come close, in{' '}
+            {home.sessionsToStepUp} workouts in a row, the app gives you the next version. With a backpack or bottle it adds weight first, and more of it when a set was easy.
           </li>
           <li>
             <b>Your first {home.learn.workouts} workouts</b> have {home.learn.sets} sets, and you stop with about {home.learn.rir} reps left. If a set is very easy or too hard, the next one changes
-            straight away.
+            straight away. After {home.volume.afterWorkouts} workouts, about 8 weeks, exercises with 3 sets get a fourth.
           </li>
           <li>
             <b>Short on time?</b> Choose Short on Today. It keeps the first {home.shortExercises} exercises, which train the most muscle.

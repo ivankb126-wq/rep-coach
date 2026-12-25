@@ -384,6 +384,7 @@ export function TodayPage({
               {isHome ? (
                 <>
                   {stage.learning && `Your first ${homeDone(sessions).length + stage.left} workouts are for learning the moves, with fewer sets. `}
+                  {stage.volume && !settings.homeShort && 'You have the basics now, so the big exercises get one more set. '}
                   {atHome(settings) && `Your gym program waits at week ${training.week}. `}
                   <a href={href('help', 'home')}>
                     How it works

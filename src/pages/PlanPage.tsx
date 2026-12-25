@@ -157,7 +157,7 @@ function HomeHead() {
         <h2>At home</h2>
       </div>
       <div class="phase-sub">
-        First {home.learn.workouts} workouts: {home.learn.sets} sets, about {home.learn.rir} reps in reserve. After that: 2-3 sets, about {home.build.rir}.
+        First {home.learn.workouts} workouts: {home.learn.sets} sets, about {home.learn.rir} reps in reserve. After that: 2-3 sets, about {home.build.rir}. After {home.volume.afterWorkouts} workouts: one more set on the big exercises.
       </div>
     </div>
   );

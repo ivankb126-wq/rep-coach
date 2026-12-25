@@ -34,11 +34,12 @@ function homeDay(p: Program, settings: Props['settings'], k: WorkoutKey, date: I
   const sessions = getSessions();
   const stage = homeStage(sessions);
   const levels: Record<string, HomeLevel> = {};
-  const items = homeItems(k, settings.homeKit, stage.learning, short).map((it): HomeItem => {
+  const items = homeItems(k, settings.homeKit, stage.learning, short, stage.volume).map((it): HomeItem => {
     const easy = homeEasier(p, it.ex, settings.homeKit, sessions, date);
     const pos = easy?.pos ?? planHome(it.ex, settings.homeKit, homeHistory(sessions, it.ex.id), it.sets).pos;
     levels[it.ex.id] = levelOf(it.ex, pos.level);
-    return { ex: it.ex, sets: lighter || easy ? lighterSets(p, it.sets) : it.sets };
+    const half = lighter || easy !== null;
+    return { ex: it.ex, sets: half ? lighterSets(p, it.sets) : it.sets, extraRight: it.extraRight === true && settings.extraRightArmSet && !half && !stage.learning };
   });
   return { stage, items, sum: summarizeHome(p, items, levels, settings.extraRightArmSet, false, stage.learning || lighter) };
 }
@@ -130,7 +131,7 @@ function HomeList({ p, settings, k, date, lighter, showTitle }: { p: Program; se
       </div>
       <div class="ex-list">
         {items.map((it, i) => (
-          <HomeRow key={it.ex.id} ex={it.ex} sets={it.sets} n={i + 1} kit={settings.homeKit} date={date} />
+          <HomeRow key={it.ex.id} ex={it.ex} sets={it.sets} extraRight={it.extraRight === true} n={i + 1} kit={settings.homeKit} date={date} />
         ))}
       </div>
     </>
